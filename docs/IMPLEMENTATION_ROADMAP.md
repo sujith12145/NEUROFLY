@@ -31,4 +31,17 @@ The runner writes results/phase1-food-41.json, exits unsuccessfully when accepta
 | 7 | Freeze competent healthy checkpoints. Run matched damage, conventional fine-tuning, random rewiring and adaptive repair. | Multiple independent checkpoints and lesions, budgets, uncertainty and recovery only when damage produces measurable loss. |
 | 8 | Connect accepted scientific outputs to the existing explorer, analytics, controls and final demonstration. | Every displayed comparison resolves to the same graph, checkpoint, trial, time and physical observation. |
 
-The highest-priority research risk is attribution. The walking expert supplies the gait, the visual target has a conspicuous artificial cue, and a largely frontal target can be reached with limited steering. Independent direct-GNN walking, biological visual-node mapping and signed full-model reproduction each need distinct tests. The next implementation task is the paired visual-causality control in gate 1.
+The highest-priority research risk is attribution. The walking expert supplies the gait, the visual target has a conspicuous artificial cue, and a largely frontal target can be reached with limited steering. Independent direct-GNN walking, biological visual-node mapping and signed full-model reproduction each need distinct tests. The paired cue experiment is complete for five obstacle-free mirrored layouts. The occlusion, distractor and mission generalization tests remain separate gates. See [navigation validation](NAVIGATION_VALIDATION.md) for measured outcomes.
+
+## Master project phase status
+
+| Phase | Available evidence | Outstanding acceptance work |
+| --- | --- | --- |
+| 1. Foundation | Source, data, runtime, architecture and risks inventoried. The graph rebuild and archived results were checked. | Full upstream model files and compatible weights remain external dependencies. |
+| 2. Healthy fly | Obstacle-free stationary food reached with head-camera observations, a frozen graph steering policy and expert walking. Mirrored cue ablation completed. | Independently controlled gait, richer visual features and systematic robustness. |
+| 3. Moving obstacles | Real colliders, editing, camera food trials and ray-based avoidance exist. | Demonstrate repeatable collision-free success for difficult trajectories and occlusions. |
+| 4. Following and maze | Physical missions, a seeded maze generator and a measured distance-band endpoint are runnable. | Sustain tracking with obstacles and complete held-out mazes without contact. |
+| 5. Landing and multi-task RL | The workspace contains an airborne Flybody expert and a single-task graph PPO pilot. | Validate physical landing contacts and stability, then verify multi-task training and checkpoint restart. |
+| 6. Damage and recovery | Existing injury, fine-tuning and rewiring operators have paired pilot results. | Freeze a competent mission baseline and estimate recovery across independent lesions and checkpoints. |
+| 7. Living city | An offline 3D city with visual agents is available. | Bind city geometry, traffic and weather to physical observations, collision handling and measured outcomes. |
+| 8. Analytics and demo | Dashboard, scientific replay, graph inspection and research reports exist. | Connect validated missions and matched recovery evidence in one reproducible final demonstration. |

@@ -2,12 +2,16 @@
 import numpy as np
 
 
-def detect(frames, rotations, fovs, yaw):
+def detect(frames, rotations, fovs, yaw, *, saturated_tag=False):
     directions = []
     counts = []
     for image, rotation, fov in zip(frames, rotations, fovs):
         red, green, blue = np.moveaxis(image.astype(float), -1, 0)
         mask = (red > 55) & (blue > 55) & (red > 1.7*green+10) & (blue > 1.7*green+10)
+        if saturated_tag:
+            # The destination material has zero green. The plum insect has
+            # significant green reflectance even when both surfaces are dim.
+            mask &= green < .23 * np.minimum(red, blue)
         y, x = np.nonzero(mask)
         counts.append(len(x))
         if len(x) < 2:

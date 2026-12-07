@@ -8,6 +8,8 @@ For live autonomous visual navigation, launch **Start-Navigation.cmd**. Select a
 
 ## Run locally
 
+[Binocular cue-control results, mission pilots and reproduction commands](docs/NAVIGATION_VALIDATION.md)
+
 The Windows workspace includes a working Python 3.10 environment. Double-click **Start-NEUROFLY.cmd** and open **http://127.0.0.1:8765**. Select an injury, seed and budget, run the paired trials, and switch between controller replays. The offline viewer opens directly from disk and displays saved experiments.
 
 For a fresh checkout, use Python 3.10 and Git. The dependency file records the versions exercised on Windows, including the exact Flybody Git revision.

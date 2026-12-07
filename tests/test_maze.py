@@ -3,6 +3,18 @@ from collections import deque
 import pytest
 
 from neurofly.maze import maze
+from neurofly.navigation_api import update
+from types import SimpleNamespace
+
+
+@pytest.mark.parametrize("status", ["Arrived", "Followed", "Failed"])
+def test_completion_requires_a_new_trial(status):
+    lab = SimpleNamespace(status=status)
+    update(lab, "pause", {})
+    update(lab, "cancel", {})
+    assert lab.status == status
+    with pytest.raises(ValueError, match="Reset"):
+        update(lab, "go", {})
 
 
 @pytest.mark.parametrize("difficulty", [1, 2, 3])

@@ -29,3 +29,13 @@ Tests in tests/ cover arena controls, binocular input and render ownership, cont
 3. Eight inputs encode bias, sine and magnitude of bearing, visibility, left/right obstacle proximity, forward expansion and previous turn. The encoder drives 54 afferents. Three recurrent updates propagate activity over the 138 nodes. Sixty efferents feed turn and pace outputs.
 4. Every ten control steps (20 ms), the graph supplies a fresh command. A short local reference expresses that command in the current physical frame. The Flybody expert evaluates proprioception and reference information for each 2 ms control step. MuJoCo integrates the 59 actuator commands and contacts. The fly body is never placed at the destination.
 5. Arrival requires thorax range of at most 0.17 cm. Timeout occurs at 1,200 control steps (2.4 s); simulator termination also ends the trial. The record contains physical travel, target pixels, bearing, actual commands, elapsed time and outcome. A log row labels the end of the motor interval whose opening observation generated its command.
+
+## Mission-specific inputs
+
+| Mission | Destination evidence | Movement and evaluation |
+| --- | --- | --- |
+| Binocular crossing | The head cameras locate a saturated magenta food marker. The stricter green-channel threshold reduces confusion with the moving purple insect. The original Binocular food scene retains its original detector for replication. | The graph supplies turn and pace. Range rays measure obstacles. The experiment logs eye counts, bearings, fly and insect positions, contacts and outcome. |
+| Follow insect | The geometric eye rays select visible target surfaces. A near-surface depth factor on the walking reference slows the approach. | The graph steers. The evaluator counts uninterrupted time in the distance band and visible reacquisitions. |
+| Cell maze | The operator selects the exit. The optional planner receives its coordinate and a grid populated by observed ray hits. The graph receives a local heading when a route is available. | Seeded corridors and a moving obstruction enter the physics scene as colliders. Three sizes are available. Larger grids have an additional open passage. |
+
+The scientific entry points are [cue control](../experiments/cue_control.py), [paired obstacle detectors](../experiments/crossing.py) and [physical mission comparison](../experiments/mission_pilot.py). [Measured results](NAVIGATION_VALIDATION.md)

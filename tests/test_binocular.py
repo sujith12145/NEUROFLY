@@ -23,3 +23,20 @@ def test_image_bearing_responds_to_pixels():
     assert bearing(image) is None
     image[30:33,12:16]=[230,15,220]
     assert bearing(image)>0 and bearing(image[:,::-1])<0
+
+
+def test_crossing_camera_separates_food_and_moving_insect():
+    from neurofly.navigation import Navigation
+    from neurofly.navigation_api import update
+    lab = Navigation("Binocular crossing", 51, planner=False, compact_eyes=True)
+    try:
+        for side in (-1, 1):
+            lab.objects[lab.target]["y"] = side * .5
+            update(lab, "select", {"id": lab.target})
+            assert lab.image_bearing is not None and side * lab.image_bearing > .15
+        lab.objects[lab.target]["x"] = -5.
+        update(lab, "select", {"id": lab.target})
+        assert lab.image_bearing is None
+        assert lab.f[3] == 0
+    finally:
+        lab.env.close()

@@ -23,8 +23,10 @@ def update(lab, action, data):
     if action == "view":
         return
     if action in ("go","pause","cancel"):
-        if action == "go" and lab.status in ("Arrived","Followed","Failed"):
-            raise ValueError("Reset the completed trial to start another")
+        if lab.status in ("Arrived","Followed","Failed"):
+            if action == "go":
+                raise ValueError("Reset the completed trial to start another")
+            return
         lab.status = {"go":"Running","pause":"Paused","cancel":"Cancelled"}[action]
     elif action == "step":
         for _ in range(3):
@@ -45,6 +47,9 @@ def update(lab, action, data):
         index = int(data["id"])
         if index not in lab.objects:
             raise ValueError("Unknown destination")
+        if index != lab.target:
+            lab.follow_steps = lab.best_follow = lab.reacquired = 0
+            lab.was_visible = lab.ever_visible = False
         lab.target=index
         lab.sync()
         lab.sense()

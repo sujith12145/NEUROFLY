@@ -10,5 +10,7 @@
 | Incomplete upstream assets | Published whole-brain results cannot be reproduced with the local subgraph. | Obtain signed profile, normalization, matching checkpoint and task inputs; verify tensor and action parity. |
 | GPU and memory limits | GPU training and full-graph throughput are unbenchmarked. | Preserve CPU baseline, use an isolated CUDA environment, profile realistic sparse batches. |
 | Collision and landing definitions | Reaching a marker can include obstacle contact. Ground pad approaches measure walking only. | Report contact-free arrivals and verify airborne approach, impact and stable support in a separate flight task. |
+| Duplicate small maze layouts | Two seeds can produce identical physical walls and exits. | Group results by distinct geometry before making maze generalization claims. |
+| Renderer resource exhaustion | Concurrent large offscreen contexts can return blank camera images. | Use the compact renderer for paired eye experiments, reject empty frames and report the rendering profile. |
 | City presentation | Offline city animations and scientific physics currently have separate state. | Require synchronized physics poses, collision geometry, eye observations and experiment logs before scientific city claims. |
 | Reproducibility and licensing | Large raw files are external to Git; legacy reports lack a processed graph digest. | Check release terms and raw/processed hashes, save immutable manifests with future reports. |

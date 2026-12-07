@@ -2,7 +2,7 @@
 
 ## Scope and evidence
 
-The audit covered the project-owned Python, HTML, JavaScript, launchers, scripts, nine test files, configuration, research notes, asset notices, raw data and result directories in the supplied Windows workspace. Installed environments were inspected through runtime probes and package metadata. Generated archives and the minified renderer were inventoried as artifacts. This directory has no Git metadata, so a project commit or clean working tree cannot be certified. No existing project files were deleted, dependencies changed or production modules moved.
+The audit covered the project-owned Python, HTML, JavaScript, launchers, scripts, nine test files, configuration, research notes, asset notices, raw data and result directories in the supplied Windows workspace. Installed environments were inspected through runtime probes and package metadata. Generated archives and the minified renderer were inventoried as artifacts. At initial inspection this directory had no Git metadata. No existing project files were deleted, dependencies changed or production modules moved.
 
 ## Scientific inventory
 
@@ -39,6 +39,8 @@ The project page still marks code release as forthcoming. Direct access to the a
 The asset directory includes the Three.js MIT and FlyGym Apache 2.0 notices. The credits identify the Poly Haven textures as CC0. The earlier inspection identifies FlyGM review code as MIT and Flybody as Apache 2.0. A top-level license for NEUROFLY itself was not found. Preserve upstream notices and verify distribution terms for each FlyWire export and expert-weight release before redistribution. [Asset provenance](../neurofly/arena/CREDITS.md)
 
 ## Verification
+
+The workspace arrived without Git metadata. Subsequently, baseline commit `8608986` captured the available scientific implementation and commit `bc57dda` added the visual control and the first physical mission pilots. The inventory and original suite count below describe the baseline. [Subsequent validation](NAVIGATION_VALIDATION.md)
 
 The active graph rebuilt byte-for-byte. SHA-256 was bfe24aa049277b75ede9ee6641713752e8d1a1e63b09f7cfd3416c2dc2942b79. The archive checker verified source hashes, tensor shapes and score summaries for eight experiments, 44 checkpoints and 132 held-out episodes. Zero of those eight legacy reports includes a processed-graph digest, so their original node order remains uncertified. The current test suite completed with 22 passes and exit status zero. It covers graph invariants, injuries, repair, gait, population search, imitation, physical navigation, occlusion, route planning and binocular camera handling across request threads.
 

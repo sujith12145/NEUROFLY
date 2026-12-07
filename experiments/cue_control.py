@@ -15,15 +15,9 @@ from neurofly.navigation_api import update
 class CueExperiment(Navigation):
     def __init__(self, seed, cue_enabled):
         self.cue_enabled = cue_enabled
-        super().__init__("Binocular food", seed, planner=False)
+        super().__init__("Binocular food", seed, planner=False, compact_eyes=True)
 
     def sense(self):
-        # Allocate for the 80-pixel eye images before the first GL context.
-        # Keep the original simulator's rendering profile for other experiments.
-        visual = self.physics.model.vis
-        visual.global_.offwidth = visual.global_.offheight = 128
-        visual.quality.shadowsize = 1024
-        visual.quality.offsamples = 4
         super().sense()
         if any(not frame.any() for frame in self.eye_frames):
             raise RuntimeError("Empty eye frame during paired cue experiment")

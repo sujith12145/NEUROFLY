@@ -13,8 +13,11 @@ from .expert import Expert
 from .graph import load_graph
 from .navigation_route import cell, route
 
-SCENARIOS = ("Binocular food", "Food", "Rocks", "Moving food", "Landing pad", "Narrow passage", "Crossing insects",
-             "Changing layout", "Multiple targets", "Blocked route", "Neural damage", "Adaptive rewiring", "Wind", "Follow insect", "Cell maze")
+CAMERA_SCENES = ("Binocular food", "Binocular crossing")
+BASELINE_SCENARIOS = ("Binocular food", "Food", "Rocks", "Moving food", "Landing pad", "Narrow passage",
+                      "Crossing insects", "Changing layout", "Multiple targets", "Blocked route",
+                      "Neural damage", "Adaptive rewiring", "Wind")
+SCENARIOS = (*BASELINE_SCENARIOS, "Binocular crossing", "Follow insect", "Cell maze")
 ANGLES = np.deg2rad(np.r_[np.linspace(0, 150, 26), np.linspace(-150, 0, 26)])
 GROUP = np.array([0, 0, 0, 0, 0, 1], dtype=np.uint8)
 COLORS = {"food": (.98,.58,.13), "pad": (.24,.84,.82), "rock": (.44,.43,.48),
@@ -44,7 +47,7 @@ def layout(scene, seed, difficulty):
     if scene == "Follow insect":
         return [object_spec("insect",.85,y,"circle",speed=.7*difficulty,solid=False),
                 object_spec("rock",.55,-.35,"periodic",speed=.45)]
-    if scene == "Binocular food":
+    if scene in CAMERA_SCENES:
         objects.append(object_spec("insect", .82, -.45, "periodic", speed=.8))
     if scene == "Moving food":
         objects[0]["pattern"] = "periodic"
@@ -130,7 +133,7 @@ def extents(kind, size):
 
 
 class Navigation:
-    def __init__(self, scene="Food", seed=19, difficulty=1, planner=True):
+    def __init__(self, scene="Food", seed=19, difficulty=1, planner=True, *, compact_eyes=False):
         if scene not in SCENARIOS or difficulty not in (1,2,3):
             raise ValueError("Unknown scenario or difficulty")
         self.eye_frames = None
@@ -176,6 +179,12 @@ class Navigation:
         self.env.task._traj_generator.set_next_trajectory(*constant_speed_trajectory(1800,1.7))
         self.ts = self.env.reset()
         self.physics = self.env.physics
+        if compact_eyes:
+            # Headless 80-pixel eye experiments only. Set before first render.
+            visual = self.physics.model.vis
+            visual.global_.offwidth = visual.global_.offheight = 128
+            visual.quality.shadowsize = 1024
+            visual.quality.offsamples = 4
         self.marker = self.physics.model.body_mocapid[self.physics.model.name2id("destination_beacon","body")]
         self.expert = Expert("walk")
         self.mapping = {}
@@ -240,7 +249,7 @@ class Navigation:
                 a = np.deg2rad(obj["angle"])/2
                 self.physics.data.mocap_quat[mid] = [np.cos(a),0,0,np.sin(a)]
                 self.physics.model.geom_rgba[gid] = [*surface_color(obj["kind"],i),1]
-                if self.scene == "Binocular food" and i == self.target:
+                if self.scene in CAMERA_SCENES and i == self.target:
                     self.physics.model.geom_rgba[gid] = [1,0,1,1]
                 self.physics.model.geom_contype[gid] = self.physics.model.geom_conaffinity[gid] = int(obj["solid"])
         self.physics.data.mocap_pos[self.marker] = [*self.positions[self.target],.39]
@@ -275,13 +284,14 @@ class Navigation:
         tag = surface_color(self.objects[self.target]["kind"],self.target)
         matched = np.max(np.abs(rgb-tag),axis=1) < 1e-5
         self.f = features(ranges,np.where(matched,100,ids),100,solid,self.last,self.cmd[0])
-        if self.scene == "Binocular food":
+        if self.scene in CAMERA_SCENES:
             from .binocular import detect
             self.eye_frames = self.binocular_frames()
             names = ("walker/eye_left","walker/eye_right")
             rotations = [self.physics.named.data.cam_xmat[n].reshape(3,3) for n in names]
             fovs = [self.physics.named.model.cam_fovy[n] for n in names]
-            self.image_bearing,self.pixel_counts = detect(self.eye_frames,rotations,fovs,yaw)
+            self.image_bearing,self.pixel_counts = detect(
+                self.eye_frames, rotations, fovs, yaw, saturated_tag=self.scene == "Binocular crossing")
             bearing = self.image_bearing or 0.
             self.f[1:4] = [np.sin(bearing),min(1,abs(bearing)),float(self.image_bearing is not None)]
             matched[:] = False  # the ray planner has no target range in this mode
@@ -316,7 +326,7 @@ class Navigation:
             visible = self.ids == self.target
             if visible.any():
                 # Measured near-surface depth; keep a gap while the graph steers.
-                speed *= np.clip((self.last[visible].min()-.12)/.24,0.,1.)
+                speed *= np.clip((self.last[visible].min()-.23)/.28,0.,1.)
             else:
                 speed *= .4
         omega = 7*self.cmd[0]
@@ -342,10 +352,15 @@ class Navigation:
         steering_input = self.f.copy()
         pos,yaw = self.pose()
         threat = max(self.f[4:6]) > .26
-        if self.planner and self.seen_goal is not None and threat and self.steps % 50 == 0:
-            proposed = route(pos,self.seen_goal,self.observed_cells)
-            if proposed:
+        # The maze operator commands an exit coordinate. Walls enter the
+        # occupancy grid only through ray observations during the trial.
+        maze_planner = self.planner and self.scene == "Cell maze"
+        destination = self.positions[self.target] if maze_planner else self.seen_goal
+        if self.planner and destination is not None and (threat or maze_planner) and self.steps % 50 == 0:
+            proposed = route(pos,destination,self.observed_cells)
+            if proposed or maze_planner:
                 self.route = proposed
+            if proposed:
                 self.replans += 1
         while self.route and np.linalg.norm(np.array(self.route[0])-pos)<.20:
             self.route.pop(0)
