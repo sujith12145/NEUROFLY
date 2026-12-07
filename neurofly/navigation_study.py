@@ -18,7 +18,8 @@ def trial(config):
             lab.advance()
         row = lab.snapshot()
         keys = ("scene","seed","condition","status","time","collisions","distance","travel",
-                "mean_range","tracking_deg","efficiency","obstacle_frames","block_time","replans","path")
+                "mean_range","tracking_deg","efficiency","obstacle_frames","block_time","replans","path",
+                "follow_dwell_s","reacquisitions")
         result = {k:row[k] for k in keys}
         result["avoided_without_contact"] = (
             row["status"]=="Arrived" and row["collisions"]==0 if row["obstacle_frames"] else None)

@@ -9,7 +9,7 @@ import uuid
 import numpy as np
 from PIL import Image
 
-from .navigation import COLORS, CONDITIONS, PATTERNS, SLOTS, Navigation, object_spec
+from .navigation import COLORS, CONDITIONS, PATTERNS, Navigation, object_spec
 
 
 def number(value, low, high):
@@ -23,7 +23,7 @@ def update(lab, action, data):
     if action == "view":
         return
     if action in ("go","pause","cancel"):
-        if action == "go" and lab.status in ("Arrived","Failed"):
+        if action == "go" and lab.status in ("Arrived","Followed","Failed"):
             raise ValueError("Reset the completed trial to start another")
         lab.status = {"go":"Running","pause":"Paused","cancel":"Cancelled"}[action]
     elif action == "step":
@@ -50,9 +50,9 @@ def update(lab, action, data):
         lab.sense()
     elif action in ("add","edit","remove","waypoint"):
         if action in ("add","waypoint"):
-            index = next((i for i in range(SLOTS) if i not in lab.objects),None)
+            index = next((i for i in range(lab.capacity) if i not in lab.objects),None)
             if index is None:
-                raise ValueError("All twelve object slots are occupied")
+                raise ValueError("All object slots are occupied")
         else:
             index = int(data["id"])
             if index not in lab.objects:

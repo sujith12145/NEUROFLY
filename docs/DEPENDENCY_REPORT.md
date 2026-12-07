@@ -33,3 +33,7 @@ Windows 11 Home Single Language, Intel Core i5-13420H, eight physical cores and 
 .\.gait-env\Scripts\python.exe -m pip check
 nvidia-smi --query-gpu=name,driver_version,memory.total,memory.free --format=csv
 ~~~
+
+## Workspace initialization
+
+The D: volume reported 63,056,162,816 free bytes (58.7 GiB) during initialization. The first local Git checkpoint is 8608986. Raw data and virtual environments remain external to the checkpoint. Existing tests exercise MuJoCo offscreen RGB rendering and rendering across HTTP request threads; the project has not benchmarked high-density city rendering or CUDA training.

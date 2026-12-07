@@ -14,7 +14,7 @@ from .graph import load_graph
 from .navigation_route import cell, route
 
 SCENARIOS = ("Binocular food", "Food", "Rocks", "Moving food", "Landing pad", "Narrow passage", "Crossing insects",
-             "Changing layout", "Multiple targets", "Blocked route", "Neural damage", "Adaptive rewiring", "Wind")
+             "Changing layout", "Multiple targets", "Blocked route", "Neural damage", "Adaptive rewiring", "Wind", "Follow insect", "Cell maze")
 ANGLES = np.deg2rad(np.r_[np.linspace(0, 150, 26), np.linspace(-150, 0, 26)])
 GROUP = np.array([0, 0, 0, 0, 0, 1], dtype=np.uint8)
 COLORS = {"food": (.98,.58,.13), "pad": (.24,.84,.82), "rock": (.44,.43,.48),
@@ -36,6 +36,14 @@ def layout(scene, seed, difficulty):
     rng = np.random.default_rng(seed)
     y = float(rng.uniform(-.18,.18))
     objects = [object_spec("pad" if scene == "Landing pad" else "food", 1.2, y)]
+    if scene == "Cell maze":
+        from .maze import maze
+        goal,walls=maze(seed,difficulty)
+        return [object_spec("waypoint",*goal),*(object_spec("wall",x,y,angle=a) for x,y,a in walls),
+                object_spec("insect",.46,.46,"periodic",speed=.45)]
+    if scene == "Follow insect":
+        return [object_spec("insect",.85,y,"circle",speed=.7*difficulty,solid=False),
+                object_spec("rock",.55,-.35,"periodic",speed=.45)]
     if scene == "Binocular food":
         objects.append(object_spec("insect", .82, -.45, "periodic", speed=.8))
     if scene == "Moving food":
@@ -128,8 +136,11 @@ class Navigation:
         self.eye_frames = None
         self.scene, self.seed = scene, seed
         self.planner = planner
-        self.wander = np.random.default_rng(seed).uniform(-.29,.29,(SLOTS,32,2))
         self.objects = dict(enumerate(layout(scene, seed, difficulty)))
+        self.capacity=max(SLOTS,len(self.objects)+2)
+        self.wander = np.random.default_rng(seed).uniform(-.29,.29,(self.capacity,32,2))
+        self.follow_steps = self.best_follow = self.reacquired = 0
+        self.was_visible = self.ever_visible = False
         self.target = 0
         self.condition = {"Neural damage":"damaged","Adaptive rewiring":"rewired"}.get(scene,"healthy")
         self.models = navigation_models()
@@ -148,7 +159,7 @@ class Navigation:
         marker.add("geom",type="sphere",size=[.027],rgba=[1,.82,.15,1],group=0,contype=0,conaffinity=0)
         self.geom_map = {}
         self.bodies = []
-        for i in range(SLOTS):
+        for i in range(self.capacity):
             variants = {}
             for shape in ("round","long"):
                 for size in (1,2):
@@ -161,7 +172,7 @@ class Navigation:
             self.bodies.append(variants)
         for i,(x,y,hx,hy) in enumerate(((1,1.4,2,.035),(1,-1.4,2,.035),(-1,0,.035,1.4),(3,0,.035,1.4))):
             wall=world.add("geom",name=f"boundary{i}",type="box",pos=[x,y,.18],size=[hx,hy,.18],group=5)
-            self.geom_map[wall.name] = SLOTS+i
+            self.geom_map[wall.name] = self.capacity+i
         self.env.task._traj_generator.set_next_trajectory(*constant_speed_trajectory(1800,1.7))
         self.ts = self.env.reset()
         self.physics = self.env.physics
@@ -259,7 +270,7 @@ class Navigation:
             if 0 <= depth < 3 and gid[0] in self.mapping:
                 ranges[k],ids[k] = depth,self.mapping[gid[0]]
                 rgb[k] = self.physics.model.geom_rgba[gid[0],:3]
-        solid = [i for i,o in self.objects.items() if o["solid"]] + list(range(SLOTS,SLOTS+4))
+        solid = [i for i,o in self.objects.items() if o["solid"]] + list(range(self.capacity,self.capacity+4))
         # Only a nearest visible surface can match the requested optical tag.
         tag = surface_color(self.objects[self.target]["kind"],self.target)
         matched = np.max(np.abs(rgb-tag),axis=1) < 1e-5
@@ -301,6 +312,13 @@ class Navigation:
         task = self.env.task
         pos,yaw = self.pose()
         speed = .35+1.65*max(0,self.cmd[1])
+        if self.scene == "Follow insect":
+            visible = self.ids == self.target
+            if visible.any():
+                # Measured near-surface depth; keep a gap while the graph steers.
+                speed *= np.clip((self.last[visible].min()-.12)/.24,0.,1.)
+            else:
+                speed *= .4
         omega = 7*self.cmd[0]
         times = np.arange(STRIDE+66)*DT
         theta = yaw+omega*times
@@ -358,6 +376,11 @@ class Navigation:
             seen = self.ids == self.target
             self.bearing_sum += abs(np.arctan2(np.sin(ANGLES[seen]).mean(), np.cos(ANGLES[seen]).mean()))
             self.visible_steps += 1
+        if self.scene == "Follow insect":
+            visible=bool(self.f[3])
+            self.reacquired += int(visible and self.ever_visible and not self.was_visible)
+            self.was_visible=visible
+            self.ever_visible |= visible
         self.reference()
         previous = self.pose()[0]
         spec = self.env.action_spec()
@@ -376,7 +399,15 @@ class Navigation:
             self.travel += np.linalg.norm(pos-previous)
             previous = pos
             self.error_sum += self.distance()
-            if self.distance() <= .17:
+            if self.scene == "Follow insect":
+                in_band = .24 <= self.distance() <= .50 and self.was_visible and not hit
+                self.follow_steps = self.follow_steps+1 if in_band else 0
+                self.best_follow = max(self.follow_steps,self.best_follow)
+                if self.follow_steps >= 200:
+                    self.status = "Followed"
+                elif self.ts.last() or self.steps >= 1200:
+                    self.status = "Failed"
+            elif self.distance() <= .17:
                 self.status="Arrived"
             elif self.ts.last() or self.steps >= 1200:
                 self.status="Failed"
@@ -387,7 +418,7 @@ class Navigation:
     def snapshot(self):
         pos,yaw = self.pose()
         return dict(scene=self.scene,planner=self.planner,seed=self.seed,condition=self.condition,target=self.target,status=self.status,
-                    time=self.steps*DT,xy=pos.tolist(),yaw=yaw,travel=self.travel,collisions=self.collisions,
+                    follow_dwell_s=self.best_follow*DT,reacquisitions=self.reacquired,time=self.steps*DT,xy=pos.tolist(),yaw=yaw,travel=self.travel,collisions=self.collisions,
                     distance=self.distance(),mean_range=self.error_sum/max(1,self.steps),
                     efficiency=float(np.linalg.norm(pos-self.origin)/max(.0001,self.travel)) if self.status=="Arrived" else None,
                     block_time=self.block_time,replans=self.replans,steering_input=getattr(self,"steering_input",self.f).tolist(), obstacle_frames=self.obstacle_frames,
