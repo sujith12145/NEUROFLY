@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEUROFLY · Locomotion laboratory</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101b21;color:#e6eeed;font:16px/1.5 "Segoe UI",sans-serif}main,header{max-width:1200px;margin:auto;padding:24px}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #425156}strong{letter-spacing:.16em;color:#9fead0}h1{font:normal clamp(32px,5vw,60px)/1.04 Georgia;margin:24px 0}h2{font-weight:500}section{padding:12px 0 28px;border-bottom:1px solid #425156}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:30px}select,input,button{background:#203138;border:1px solid #56686c;color:white;padding:9px;border-radius:5px;font:inherit}button{background:#a2e7cc;color:#132a25;cursor:pointer}label{display:inline-grid;margin:0 8px 12px 0;gap:4px;color:#bfd1cb;font-size:14px}input{width:95px}canvas,img{width:100%;background:#19282e;border-radius:6px}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px;border-bottom:1px solid #35474d}a{color:#9fead0}small{color:#becdc9}#status{margin-left:12px}.scroll{overflow:auto}
+</style><header><strong>NEUROFLY</strong><a href="ARENA_URL">Open city arena</a><small>Locomotion laboratory</small></header><main><h1>Fault-tolerant fruit fly locomotion</h1><p>Measure how a connectome-based controller responds to neural damage and adaptive rewiring in Flybody.</p>
+<section><h2>MuJoCo reference replays</h2><p>500 control steps with the released Flybody policies. <a href="EXPERT_URL/walk.gif">Walk</a> · <a href="EXPERT_URL/run.gif">Fast walk</a> · <a href="EXPERT_URL/fly.gif">Flight</a></p></section><section><h2>Damage & recovery experiment</h2><form id="form"><label>Motor baseline<select id="motorBase"><option value="expert_walk">Expert walk + GNN</option><option value="expert_run">Fast walk + GNN</option><option value="direct">GNN only</option></select></label><label>Training objective<select id="objective"><option value="gait">Gait and stability</option><option value="displacement">Displacement</option></select></label><label>Healthy training<select id="trainer"><option value="population">Population search</option><option value="search">Parameter search</option><option value="ppo">PPO</option></select></label><label>Injury<select id="kind"><option value="synapse">Synapse removal</option><option value="neuron">Neuron loss</option><option value="weaken">Synapse weakening</option></select></label><label>Damage (%)<input id="percent" type="number" min="0" max="100" value="20" required></label><label>Target IDs (optional)<input id="targets" placeholder="Root ID or source&gt;target" title="Separate targets with commas. Leave blank for random injury."></label><label>Weight retained (%)<input id="remaining" type="number" value="20" min="0" max="100"></label><label>Seed<input id="seed" type="number" min="0" max="1000000" value="7" required></label><label>Control steps<input id="steps" type="number" min="1" max="1000" value="220" required></label><label>Proposals<input id="proposals" type="number" min="1" max="100" value="4" required></label><label>Edge budget<input id="budget" type="number" min="1" max="100" value="4" required></label><button>Run experiment</button><span role="status" id="status"></span></form></section>
+<section><h2>Experiment history</h2><select aria-label="Saved experiment" id="history"></select> <a id="download">Download report</a><p id="summary"></p><div class="scroll"><table><thead><tr><th>Controller<th>Mean score<th>Recovery<th>Falls<th>Stepping passes<th>Edges added<th>Search time</tr></thead><tbody id="rows"></tbody></table></div>
+<h2>Paired recovery</h2><label>Compare with damaged controller<select id="comparison"></select></label>
+<canvas id="pairs" width="860" height="164" aria-label="Held-out score change for each paired evaluation seed"></canvas>
+<small id="pairSummary"></small></section>
+<div class="grid"><section><h2>Walking replay</h2><select aria-label="Controller" id="method"></select><p><img id="movie" alt="Recorded MuJoCo episode"></p><small id="motion"></small><section id="gaitPanel" hidden><h2>Foot contact</h2><label>Evaluation episode<select id="episode"></select></label><canvas id="footfalls" width="640" height="152" aria-label="Six-leg foot contact timeline"></canvas><small id="gaitStats"></small></section><h2>Forward displacement</h2><canvas id="plot" width="640" height="200" aria-label="Forward displacement in centimeters over control steps"></canvas></section><section><h2>Connectome explorer</h2><p id="graphinfo"></p><canvas id="network" width="640" height="320"></canvas><p id="edgestats"></p><small id="cell">Select a neuron to inspect its root ID and final activation. Columns show afferent, intrinsic and efferent neurons. Green lines mark new edges. Red lines mark lost or weakened connections.</small></section></div></main>
+<script>
+const el=id=>document.getElementById(id), get=async url=>window.archive?window.archive[url]:(await fetch(url)).json();
+const baseUrl=id=>(window.archive?'./':'/results/')+id+'/';
+let graph,report,points=[];
+async function historyList(){const ids=await get('/runs');el('history').replaceChildren(...ids.map(id=>new Option(id.slice(0,12),id)));if(ids.length)await show();else el('summary').textContent='Run an experiment to record the first comparison.'}
+async function show(){const base='/results/'+el('history').value+'/';report=await get(base+'report.json');el('download').href=baseUrl(report.id)+'report.json';el('summary').textContent=(report.motor_base||'direct')+' · '+(report.objective||'displacement')+' objective · '+(report.trainer||'search')+' · '+report.damage+' · '+report.fraction*100+'% injury · seed '+report.seed+' · '+report.steps+' steps · three paired evaluation episodes';el('rows').replaceChildren();for(const [k,v] of Object.entries(report.methods)){const row=el('rows').insertRow();for(const x of [k,v.mean.toFixed(4),v.recovery_pct==null?'Undefined':v.recovery_pct.toFixed(1)+'%',v.episodes.filter(e=>e.fell).length+'/3',v.episodes[0].gait?v.episodes.filter(e=>e.gait.passed).length+'/'+v.episodes.length:'Unavailable',v.edges_changed,v.seconds.toFixed(2)+' s'])row.insertCell().textContent=x}el('comparison').replaceChildren(...Object.keys(report.methods).filter(k=>!['healthy','damaged'].includes(k)).map(k=>new Option(k.replaceAll('_',' '),k)));if(report.methods.activity_rewiring)el('comparison').value='activity_rewiring';paired();el('method').replaceChildren(...Object.keys(report.methods).map(k=>new Option(k,k)));replay()}
+function paired(){
+    const reference=report.methods.damaged.episodes, treatment=report.methods[el('comparison').value].episodes;
+    const delta=treatment.map((episode,i)=>episode.score-reference[i].score);
+    const scale=Math.max(1e-6,...delta.map(Math.abs)), ctx=el('pairs').getContext('2d');
+    ctx.clearRect(0,0,860,164);ctx.font='16px sans-serif';ctx.lineWidth=1;
+    ctx.strokeStyle='#84978f';ctx.beginPath();ctx.moveTo(440,8);ctx.lineTo(440,145);ctx.stroke();
+    delta.forEach((value,i)=>{
+        const y=30+44*i, end=440+value/scale*300;
+        ctx.fillStyle='#d5e2de';ctx.fillText('Seed '+report.evaluation_seeds[i],8,y+5);
+        ctx.fillStyle=value<0?'#de987e':'#9fead0';ctx.fillRect(Math.min(440,end),y-5,Math.max(2,Math.abs(end-440)),10);
+        ctx.fillText((value>0?'+':'')+value.toFixed(3),764,y+5);
+    });
+    el('pairSummary').textContent=delta.filter(v=>v>0).length+' of '+delta.length+' held-out episodes improved · mean score change '+(delta.reduce((a,b)=>a+b,0)/delta.length).toFixed(3)+' relative to the same injury.';
+}
+el('comparison').onchange=paired;
+function footfalls(){
+    const episodes=report.methods[el('method').value].episodes;
+    const episode=episodes[el('episode').selectedIndex];
+    if(!episode?.gait)return;
+    const g=episode.gait, c=el('footfalls'), ctx=c.getContext('2d');
+    ctx.clearRect(0,0,c.width,c.height);
+    ['Front L','Front R','Middle L','Middle R','Hind L','Hind R'].forEach((name,leg)=>{
+        const y=5+leg*24;
+        ctx.fillStyle='#d5e2de';ctx.font='13px sans-serif';ctx.fillText(name,4,y+13);
+        const dx=550/report.steps;
+        g.contacts.forEach((mask,t)=>{
+            ctx.fillStyle=mask & (1<<leg)?'#9fead0':'#34454d';
+            ctx.fillRect(80+t*dx,y,Math.ceil(dx),16);
+        });
+    });
+    const slip=g.stance_slip_cm_s==null?'unavailable':g.stance_slip_cm_s.toFixed(2)+' cm/s';
+    el('gaitStats').textContent=(g.passed?'Passed':'Did not pass')+' stepping screen · '+Math.round(g.completion*100)+'% horizon · '+Math.round(g.support_fraction*100)+'% with at least two feet loaded · stance slip '+slip+'. Green indicates loaded claws.';
+}
+el('episode').onchange=footfalls;
+function replay(){let key=el('method').value;el('movie').hidden=report.video===false;el('movie').onerror=()=>el('movie').hidden=true;if(!el('movie').hidden)el('movie').src=baseUrl(report.id)+key+'.gif';let episodes=report.methods[key].episodes,e=episodes[0];el('gaitPanel').hidden=!e.gait;el('episode').replaceChildren(...episodes.map((_,i)=>new Option('Seed '+report.evaluation_seeds[i],i)));footfalls();el('motion').textContent='Episode 1 · '+e.steps+' control steps · '+e.distance_cm.toFixed(4)+' cm forward displacement';const c=el('plot'),ctx=c.getContext('2d'),values=e.trace.map(t=>t[0]),lo=Math.min(0,...values),hi=Math.max(0.001,...values);ctx.clearRect(0,0,640,200);ctx.fillStyle='#bfd1cb';ctx.font='14px sans-serif';ctx.fillText(hi.toFixed(3)+' cm',4,17);ctx.fillText(lo.toFixed(3)+' cm',4,192);ctx.fillText('step '+values.length,550,192);ctx.beginPath();values.forEach((v,i)=>{const x=60+565*i/Math.max(1,values.length-1),y=10+160*(hi-v)/(hi-lo);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});ctx.strokeStyle='#9fead0';ctx.lineWidth=2;ctx.stroke();draw()}
+function draw(){let c=el('network'),ctx=c.getContext('2d');ctx.clearRect(0,0,640,320);let roles=['afferent','intrinsic','efferent'];points=graph.roles.map((r,i)=>[50+270*roles.indexOf(r),10+300*(graph.roles.slice(0,i).filter(x=>x===r).length+.5)/graph.roles.filter(x=>x===r).length]);ctx.strokeStyle='#48606765';for(const [a,b] of graph.edges){ctx.beginPath();ctx.moveTo(...points[a]);ctx.lineTo(...points[b]);ctx.stroke()}
+    const changes=report?.methods[el('method').value]?.edge_changes||[];
+    for(const [source,target,before,after] of changes){
+        ctx.strokeStyle=before===0?'#9fead0':'#cf706a70';
+        ctx.lineWidth=before===0?2:1;
+        ctx.beginPath();ctx.moveTo(...points[source]);ctx.lineTo(...points[target]);ctx.stroke();
+    }
+    ctx.lineWidth=1;
+    el('edgestats').textContent=changes.length?changes.filter(d=>d[2]===0).length+' added · '+changes.filter(d=>d[3]===0).length+' inactive · '+changes.filter(d=>d[3]>0&&d[3]<d[2]).length+' weakened':'Healthy connectivity';
+    points.forEach(([x,y],i)=>{ctx.fillStyle=report?.methods[el('method').value]?.disabled.includes(i)?'#dd745f':['#81cba9','#bfafdd','#f2ca7a'][roles.indexOf(graph.roles[i])];ctx.beginPath();ctx.arc(x,y,3.4,0,7);ctx.fill()})}
+el('network').onclick=e=>{const r=e.target.getBoundingClientRect(),x=(e.clientX-r.left)*640/r.width,y=(e.clientY-r.top)*320/r.height;let i=points.map(([a,b])=>Math.hypot(x-a,y-b)).reduce((best,d,j,ds)=>d<ds[best]?j:best,0);el('cell').textContent=graph.ids[i]+' · '+graph.roles[i]+' · activity '+(report?.methods[el('method').value]?.episodes[0].activity[i].toFixed(3)??'unavailable')};
+el('history').onchange=show;el('method').onchange=replay;el('form').onsubmit=async e=>{e.preventDefault();let b=e.target.querySelector('button');b.disabled=true;el('status').textContent='Simulating paired trials…';try{let args={motor_base:el('motorBase').value,targets:el('targets').value.trim(),remaining:+el('remaining').value/100,objective:el('objective').value,trainer:el('trainer').value,kind:el('kind').value,fraction:+el('percent').value/100};for(const k of ['steps','seed','budget','proposals'])args[k]=+el(k).value;let r=await fetch('/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});if(!r.ok)throw Error(await r.text());await historyList();el('status').textContent='Saved'}catch(err){el('status').textContent=err.message}finally{b.disabled=false}};
+(async()=>{graph=await get('/graph');el('graphinfo').textContent=graph.dataset+' · '+graph.ids.length+' neurons · '+graph.edges.length+' directed edges';draw();await historyList()})();
+</script></html>

@@ -1,0 +1,90 @@
+# NEUROFLY
+
+**Fault-Tolerant Fruit Fly Locomotion Using Connectome-Based Graph Neural Control and Adaptive Neural Rewiring**
+
+NEUROFLY runs closed-loop experiments with a 138-neuron subgraph of the adult female fly brain and the 59-action Flybody walking environment in MuJoCo. The simulator records physical movement, controller states, injuries and attempted recovery. [Open the saved experiments](results/index.html) · [Research findings](RESEARCH.md) · [Official FlyGM inspection](FLYGM-AUDIT.md) · [Implementation roadmap and verification commands](ROADMAP.md)
+
+For live autonomous visual navigation, launch **Start-Navigation.cmd**. Select a map destination and press **Go** to run the physical Flybody walker. [Navigation demo and experimental protocol](NAVIGATION.md)
+
+## Run locally
+
+The Windows workspace includes a working Python 3.10 environment. Double-click **Start-NEUROFLY.cmd** and open **http://127.0.0.1:8765**. Select an injury, seed and budget, run the paired trials, and switch between controller replays. The offline viewer opens directly from disk and displays saved experiments.
+
+For a fresh checkout, use Python 3.10 and Git. The dependency file records the versions exercised on Windows, including the exact Flybody Git revision.
+
+~~~powershell
+py -3.10 -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+$env:OPENBLAS_NUM_THREADS = '1'
+.\.venv\Scripts\python -m neurofly.experiment --trainer ppo --kind synapse --fraction .2 --seed 7 --steps 100 --proposals 6 --budget 4
+.\.venv\Scripts\python -m neurofly.export
+.\.venv\Scripts\python -m neurofly.dashboard
+~~~
+
+The default healthy trainer uses reward-guided parameter search on the sensory encoder and motor decoder. The optional PPO trainer uses a stochastic Gaussian motor readout, a learned value baseline, generalized advantage estimates and a clipped policy update. Population search samples a 12-dimensional family of motor readouts and updates its sampling distribution using the best candidates in each generation. All three trainers use the same NumPy recurrent graph network on CPU. Post-injury fine-tuning uses weight search. Each recovery method evaluates its starting controller and the same number of candidate controllers on the same two selection seeds. Evaluation uses three separate seeds shared across methods.
+
+## Data and artifacts
+
+The checked-in graph is ready to use. To rebuild it, place the authors’ node table at `data/raw/node_df.csv` and the compressed FAFB v783 Princeton edge export at `data/raw/connections.csv.gz`. Run `python -m neurofly.graph`. The builder selects 24 intrinsic neurons with strong afferent inputs and efferent outputs, adds up to three strong partners on each side, and includes every directed edge between selected nodes. Counts are summed by ordered neuron pair. The graph records the source file hashes, exact root IDs, flow labels and synapse counts. The computational weights use positive log-counts normalized by target. This selection models a connected sensorimotor pathway and has no anatomical validation as a leg circuit. [Authors’ node table](https://anonymous.4open.science/r/flygm/data/node_df.csv) · [FlyWire export](https://storage.googleapis.com/flywire-data/codex/data/fafb/783/connections_princeton.csv.gz) · [Flybody](https://github.com/TuragaLab/flybody)
+
+Each displacement run saves five model states and each gait run saves six, the held-out scores, trajectories and terminal neural activations under a unique results directory. The first evaluation episode of each condition also produces a MuJoCo GIF unless `--no-video` is set. The archive viewer can be refreshed with `python -m neurofly.export`. The simulator operates in Flybody length units of centimeters.
+
+Use `python -m neurofly.replay PATH_TO_CHECKPOINT --seed 108 --frequency 15` to evaluate a saved controller under a different oscillator frequency. Use `python -m pytest -q` for the injury and rewiring invariant checks.
+
+## Controller and experiment design
+
+The encoder combines Flybody proprioception, contact signals and an oscillator phase into afferent drive. Three directed message-passing updates per action propagate activity through the graph. The motor readout scales bounded commands to Flybody actuator limits. Disabling a neuron masks its state at every update. Removing a synapse sets the corresponding message weight to zero. Weakening it retains 20% of its previous strength.
+
+Adaptive rewiring proposes previously absent directed connections between surviving neurons. It ranks candidate pairs by two-hop strength in the original graph and by lost input at the target. A random-ranking ablation samples the same eligible pairs. Each candidate starts from the damaged checkpoint, which bounds total added edges even after repeated proposals. A candidate must improve the selection score to replace the current best.
+
+The score is forward displacement minus 0.1 for a fall and minus 0.1 times the fraction of the horizon missed. Falls use thorax orientation and height. A Flybody episode can also end before a fall. The reports preserve the component measures because displacement alone can include sliding and falling. Recovery is the fraction of the healthy-to-damaged score loss regained, expressed as a percentage. When damage fails to lower the score, recovery is undefined.
+Use `python -m neurofly.summarize` to rebuild the episode-level CSV and paired-score figure from all completed runs.
+
+## Gait evaluation and activity-guided repair
+
+Select **Gait and stability** in the live dashboard, or add `--objective gait` to an experiment. The compatibility default for the command line remains the original displacement objective. The gait objective rewards time upright through episode completion, loaded-foot support, repeated touchdowns and forward progress, and penalizes falls and horizontal movement of loaded claws. Scores from the two objectives use different scales.
+
+The six-row foot-contact display shows the measured touch signal on each Flybody claw at each control step. Green marks a load above 0.000001 in Flybody touch-sensor units. Slip is mean horizontal claw-site speed over consecutive loaded samples. A touchdown is a transition from unloaded to loaded. The stepping screen requires the full horizon, no detected fall, repeated touchdowns on at least four legs, at least two loaded claws for half the episode, more than 0.02 cm total forward displacement and more than 0.01 cm forward displacement over the second half. These are engineering thresholds. Sensor chatter can produce extra transitions and claw motion can include foot rotation. Inspect the replay and slip alongside the binary result.
+
+Gait experiments include **activity-guided rewiring**. Two calibration rollouts feed identical observations into the healthy and damaged recurrent controllers. A greedy least-squares fit selects positive bypass weights that explain missing input at surviving target neurons. Selected edges must be absent from the original graph. The method evaluates each successive candidate on the selection seeds and retains the best, including the option of keeping the damaged controller. Its search depth is bounded by the smaller of the edge budget and proposal budget. The calibration rollouts add compute and require access to a healthy reference. Reports record the calibration count, candidates tested and elapsed time. The explorer highlights effective connectivity changes, including connections silenced by neuron loss.
+
+~~~powershell
+.\.venv\Scripts\python -m neurofly.experiment --objective gait --kind synapse --fraction .2 --seed 7 --steps 220 --budget 4 --proposals 8
+~~~
+
+## Final demo and custom faults
+
+Open [City arena](results/index.html) for the interactive street, or [Research laboratory](results/research.html) for the recorded trials and physics replays. Walk, Run and Fly are available from the panel or keys 1–3. Use A/D to steer, W/S for throttle and E/Q for altitude. Drag to orbit and scroll to zoom. The city animates gait cycles measured in NeuroMechFly and uses simplified interactive flight. Its road, masonry, panorama and mesh credits are in [arena credits](neurofly/arena/CREDITS.md).
+
+The city fault panel can impair individual legs, wings, ground adhesion and steering. For neural faults, start the live dashboard and use the research laboratory. Specify comma-separated FlyWire root IDs for neuron loss or directed source>target pairs for synapse removal or weakening. Choose the remaining weight for weakened edges. Empty target input uses the requested random injury fraction.
+
+The research motor baseline selector supports direct graph control and expert-assisted walking at two speeds. In assisted modes the released Flybody actor supplies the motor commands, with a GNN correction capped at 0.05 per normalized actuator. For each stateless adhesion actuator the walking actor receives the applied control alongside the other actuators’ measured activations. Physical reference rollouts are independent of the interactive city controls. The run mode on the physical model requests fast walking at 4 cm/s.
+
+The workspace contains verified assets for offline use. To reproduce the expert policy conversion, download the trained policies and flight dataset from the [Flybody data release](https://doi.org/10.25378/janelia.25309105), unpack the walking and flight policies into data/raw/expert, and put wing_pattern_fmech.npy there as wing_pattern.npy. In a Python environment with TensorFlow, run scripts/convert_expert.py once for each policy directory. In the project environment, run python -m neurofly.expert walk --record, substituting run or fly for the other modes. The city gait assets can be regenerated in a separate FlyGym 1.1.0 environment with scripts/bake_gaits.py walk 9 and scripts/bake_gaits.py run 15.
+
+## Expanded city experiments
+
+The navigable rectangle is 840 × 560 mm, about 31 times the area of the original 190 × 80 mm street. Use **Experiment location** to relocate to Old town, the financial district, the harbour promenade, the botanical park or the freight terminal. These are connected parts of one world. The fly can travel between them continuously. The camera, lighting and rendering controls support overhead navigation, close-up inspection and lower-cost rendering.
+
+Ground animation advances with distance travelled divided by measured stride length. Acceleration, braking, boundaries and blocked movement affect the leg cycle. Flight supports crosswind and a commanded height up to 75 mm. City measurements describe the interactive motion model. The laboratory continues to run closed-loop neural damage and recovery experiments in MuJoCo.
+
+**Demo:** Choose Run and a straight street. Set Ground adhesion to 100% impairment for two seconds and apply it. Select **Compare 10 s trial** to simulate straight-ahead healthy and impaired courses from the current pose at the current throttle and wind. Timed faults expire using simulation time. The comparison leaves the interactive fly in place. Use **Export route & fault log** to save positions in mm, elapsed simulation time, faults, relocations and paired results as JSON. Pause freezes the simulation clock. Reset starts a fresh route.
+
+Rebuild the offline demo with `python -m neurofly.export`. The Chromium verification script exercises the generated HTML with software WebGL and accepts the Chrome executable path as its only argument.
+
+## Independent walking study
+
+Train a graph controller on four Flybody expert walks and select its encoder gain and readout regularization on two other walks. The speed varies by trajectory. The frozen controller then drives all 59 actuators directly on five paired test walks. Each trial uses the same commanded reference speed and seed for both controllers. The student receives proprioception and oscillator phase; its inputs omit the speed command and the expert's future reference trajectory.
+
+~~~powershell
+$env:OPENBLAS_NUM_THREADS = '1'
+.\.venv\Scripts\python.exe -m neurofly.imitation
+~~~
+
+The command prints a new folder under `results/walking-study`. Each trajectory archive holds time-aligned expert inputs, graph inputs and normalized motor targets. The study JSON records the seed split, speeds in cm/s, physics control timestep, actuator ranges, graph and teacher fingerprints, validation errors, stepping results and foot contacts. The first evaluation pair includes two MuJoCo replays. For the measured variable-speed run, use the following commands. Substitute the printed folder when repeating training.
+
+~~~powershell
+$studyFolder = "results\walking-study\2e6b163cae72416cbfba747a4f29c7cc"
+.\.venv\Scripts\python.exe -m neurofly.walking_plot "$studyFolder\walking-study.json"
+.\.venv\Scripts\python.exe -m neurofly.replay "$studyFolder\direct.npz" --seed 101 --steps 500
+~~~
