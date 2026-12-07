@@ -67,6 +67,7 @@ const key=s.objects.map(o=>name(o)).join('|');if(key!==objectKey){objectKey=key;
 const target=s.objects.find(o=>o.id===s.target);if(document.activeElement!==$('dest'))$('dest').value=name(target);
 const stats={'Target range':s.distance.toFixed(2)+' cm','Travel':s.travel.toFixed(2)+' cm','Speed':s.speed.toFixed(2)+' cm/s','Heading':Math.round(s.yaw*180/Math.PI)+'°','Local replans':s.replans,'Contact events':s.collisions,'Turn command':s.commands[0].toFixed(2)};
 if(s.scene==='Follow insect'){stats['Following range']='0.24–0.50 cm';stats['Longest follow']=s.follow_dwell_s.toFixed(2)+' / 0.40 s';stats['Reacquisitions']=s.reacquisitions}
+if(s.scene==='Follow insect' && s.contact_s!==undefined){stats['Time in contact']=s.contact_s.toFixed(3)+' s'}
 if(s.scene==='Cell maze'){stats['Exit threshold']='0.17 cm';stats['Obstacle map']='Observed surfaces'}
 $('stats').replaceChildren(...Object.entries(stats).map(([k,v])=>{let el=document.createElement('span'),b=document.createElement('b');el.append(k,b);b.textContent=v;return el}));
 $('debug').textContent='Detected surface IDs: '+[...new Set(s.hits.filter(i=>i>=0))].join(', ')+'\nEye features: '+s.features.map(x=>x.toFixed(2)).join(' ')+'\nTurn / pace: '+s.commands.map(x=>x.toFixed(2)).join(' ')+ '\nFacet motion: '+s.motion.map(x=>x.toFixed(2)).join(' ')+'\nSpatial contrast: '+s.contrast.map(x=>x.toFixed(2)).join(' ')+'\nGraph activity (node order): '+s.activity.map(x=>x.toFixed(2)).join(' ');map();eyes()}

@@ -5,6 +5,15 @@ from neurofly.navigation import Navigation, navigation_models
 from neurofly.navigation_api import update
 
 
+def test_flank_clearance_completes_seed_61_without_contact():
+    from neurofly.navigation_study import trial
+    row = trial(("Follow insect", 61, "healthy", True))
+    assert row["status"] == "Followed"
+    assert row["follow_dwell_s"] >= .4
+    assert row["collisions"] == 0
+    assert row["contact_s"] == 0
+
+
 def test_visible_target_occlusion_edits_and_physical_steps():
     world = Navigation("Food",41)
     try:

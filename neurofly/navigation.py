@@ -28,6 +28,7 @@ CONDITIONS = ("healthy", "damaged", "fine_tuned", "rewired")
 SLOTS = 12
 DT = .002
 STRIDE = 10
+FOLLOW_CLEARANCE_GAIN = .2
 
 
 def object_spec(kind, x, y, pattern="still", size=1, angle=0, speed=1, solid=None):
@@ -133,12 +134,13 @@ def extents(kind, size):
 
 
 class Navigation:
-    def __init__(self, scene="Food", seed=19, difficulty=1, planner=True, *, compact_eyes=False):
+    def __init__(self, scene="Food", seed=19, difficulty=1, planner=True, *, compact_eyes=False, follow_clearance=True):
         if scene not in SCENARIOS or difficulty not in (1,2,3):
             raise ValueError("Unknown scenario or difficulty")
         self.eye_frames = None
         self.scene, self.seed = scene, seed
         self.planner = planner
+        self.follow_clearance = follow_clearance
         self.objects = dict(enumerate(layout(scene, seed, difficulty)))
         self.capacity=max(SLOTS,len(self.objects)+2)
         self.wander = np.random.default_rng(seed).uniform(-.29,.29,(self.capacity,32,2))
@@ -199,7 +201,7 @@ class Navigation:
             self.slots.append(slots)
         self.mapping.update({self.physics.model.name2id(name,"geom"):i for name,i in self.geom_map.items()})
         self.fly_geoms = {i for i in range(self.physics.model.ngeom) if (self.physics.model.id2name(i,"geom") or "").startswith("walker/")}
-        self.steps = self.collisions = 0
+        self.steps = self.collisions = self.contact_steps = 0
         self.travel = self.error_sum = self.block_time = self.wind = 0.
         self.visible_steps = self.bearing_sum = self.obstacle_frames = 0
         self.escape_ticks = self.replans = 0
@@ -381,6 +383,17 @@ class Navigation:
             steering_input[1:4] = [self.escape_sign,.95,1.]
             steering_input[7] = self.escape_sign
             self.escape_ticks -= 1
+        if self.scene == "Follow insect" and self.follow_clearance:
+            # Include lateral surfaces within leg reach. Frontal weighting in
+            # the original obstacle features suppresses flank hazards.
+            solid_hits = np.isin(self.ids, [i for i,o in self.objects.items() if o["solid"]])
+            risk = np.where(solid_hits, np.clip((.72-self.last)/.45, 0, 1), 0)
+            left, right = (side.max() for side in np.split(risk, 2))
+            steering_input[4:6] += FOLLOW_CLEARANCE_GAIN * (
+                np.maximum(steering_input[4:6], [left, right]) - steering_input[4:6])
+            avoidance = FOLLOW_CLEARANCE_GAIN * (right-left)
+            steering_input[1] = np.clip(steering_input[1]+1.8*avoidance, -1, 1)
+            steering_input[2] = max(steering_input[2], abs(avoidance))
         self.steering_input = steering_input
         self.cmd,self.state = self.models[self.condition].step(steering_input,self.state)
         self.obstacle_frames += int(max(self.f[4:6]) > 0)
@@ -409,6 +422,7 @@ class Navigation:
             hit = any((a in self.mapping and b in self.fly_geoms) or (b in self.mapping and a in self.fly_geoms)
                       for a,b in zip(contacts.geom1,contacts.geom2))
             self.collisions += int(hit and not self.touching)
+            self.contact_steps += int(hit)
             self.touching = hit
             pos = self.pose()[0]
             self.travel += np.linalg.norm(pos-previous)
@@ -434,6 +448,7 @@ class Navigation:
         pos,yaw = self.pose()
         return dict(scene=self.scene,planner=self.planner,seed=self.seed,condition=self.condition,target=self.target,status=self.status,
                     follow_dwell_s=self.best_follow*DT,reacquisitions=self.reacquired,time=self.steps*DT,xy=pos.tolist(),yaw=yaw,travel=self.travel,collisions=self.collisions,
+                    contact_s=self.contact_steps*DT,follow_clearance=self.follow_clearance,
                     distance=self.distance(),mean_range=self.error_sum/max(1,self.steps),
                     efficiency=float(np.linalg.norm(pos-self.origin)/max(.0001,self.travel)) if self.status=="Arrived" else None,
                     block_time=self.block_time,replans=self.replans,steering_input=getattr(self,"steering_input",self.f).tolist(), obstacle_frames=self.obstacle_frames,

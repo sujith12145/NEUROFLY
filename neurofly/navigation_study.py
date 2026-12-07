@@ -10,9 +10,9 @@ from .graph import ROOT, GRAPH, file_digest
 from .navigation import Navigation, CONDITIONS, BASELINE_SCENARIOS, DT
 
 
-def trial(config, *, clear_follow_path=False):
+def trial(config, *, clear_follow_path=False, follow_clearance=True):
     scene, seed, condition, planner = config
-    lab = Navigation(scene,seed,planner=planner)
+    lab = Navigation(scene,seed,planner=planner,follow_clearance=follow_clearance)
     try:
         if clear_follow_path:
             if scene != "Follow insect":
@@ -41,8 +41,10 @@ def trial(config, *, clear_follow_path=False):
             layout = dict(exit_xy=lab.positions[lab.target].tolist(), walls=geometry)
             result["layout_sha256"] = hashlib.sha256(json.dumps(layout, sort_keys=True).encode()).hexdigest()
         if follow_trace:
+            result["contact_s"] = lab.contact_steps * DT
             result["follow_trace"] = follow_trace
             result["obstacle_removed"] = clear_follow_path
+            result["follow_clearance"] = follow_clearance
         result["avoided_without_contact"] = (
             row["status"] in ("Arrived", "Followed") and row["collisions"]==0 if row["obstacle_frames"] else None)
         result["blockage_recovery_s"] = (
