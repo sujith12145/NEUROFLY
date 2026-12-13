@@ -1,13 +1,125 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEUROFLY · City arena</title><style>
-*{box-sizing:border-box}body{margin:0;font:14px/1.45 "Segoe UI",Arial,sans-serif;background:#17232a;color:#fff}button,select,input{font:inherit}button,select{cursor:pointer}#viewport{position:fixed;inset:0}#viewport canvas{display:block;width:100%;height:100%;touch-action:none}header,.panel,.telemetry,.map,.tips{position:fixed;background:#111d23e8;backdrop-filter:blur(12px);border:1px solid #a3b3b644;box-shadow:0 5px 24px #0003;border-radius:12px}header{top:14px;left:16px;right:16px;display:flex;align-items:center;gap:18px;padding:10px 14px}header b{letter-spacing:.17em;color:#abf2d6;font-size:17px}header a{color:#dbe9e6;margin-left:auto}button,select{color:#ecf4f2;background:#223238;border:1px solid #586a6c;padding:6px 10px;border-radius:7px}button[aria-pressed=true]{background:#b4f2d7;color:#0a2821}.panel{top:78px;left:16px;padding:14px;width:230px;max-height:65vh;overflow:auto}.panel label{display:block;color:#c6d2d2;margin:9px 0 3px}.panel select,.panel input{width:100%}.row{display:flex;gap:5px;flex-wrap:wrap}.panel h2{font:23px Georgia;margin:0 0 10px}.panel details{border-top:1px solid #7489895c;margin-top:12px;padding-top:8px}.panel summary{cursor:pointer;font-weight:600}output{float:right;color:#c0f3dc}input{accent-color:#9ce2c4}button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #ffc080}.map{right:16px;top:78px;padding:6px}.map canvas{width:110px;height:110px;display:block}.telemetry{bottom:16px;left:16px;padding:9px 13px;display:flex;gap:14px;align-items:center}.telemetry b{font:600 17px Consolas,monospace}.telemetry small{display:block;color:#adc2c2}.tips{bottom:16px;right:16px;padding:10px;color:#d5e3e0;font-size:12px}#faultList{font-size:12px;color:#ffd49f}#status{position:fixed;left:50%;top:70%;transform:translateX(-50%);padding:6px;background:#132025cc}#status:empty{display:none}#pad{display:none}.muted{color:#b3c6c5;font-size:12px}
-@media(max-width:800px){.tips{display:none}.panel{width:192px}.map{display:none}header{gap:6px;font-size:12px}.telemetry{font-size:11px;gap:8px}.telemetry b{font-size:14px}}
-@media(pointer:coarse){#pad{display:flex;position:fixed;bottom:78px;right:12px;gap:5px}#pad button{touch-action:none;padding:14px}}
-</style></head><body><div id="viewport"></div><header><b>NEUROFLY</b><span id="district">Old town</span><a href="http://127.0.0.1:8765/navigation">Visual navigation</a><a href="RESEARCH_URL">Research laboratory</a><button id="pause">Pause</button><button id="reset">Reset</button></header>
-<aside class="panel"><h2>City arena</h2><div class="row" id="modes"><button data-mode="walk" aria-pressed="true">Walk</button><button data-mode="run" aria-pressed="false">Run</button><button data-mode="fly" aria-pressed="false">Fly</button></div>
-<label for="pace">Throttle <output id="paceValue">70%</output></label><input id="pace" type="range" value="70" min="0" max="100">
-<label for="site">Experiment location</label><select id="site"></select><label for="wind">Crosswind <output id="windValue">0 mm/s</output></label><input id="wind" type="range" min="-8" max="8" value="0"><label for="cam">Camera</label><select id="cam"><option value="chase">Chase</option><option value="side">Side tracking</option><option value="top">Overhead</option></select>
-<label for="quality">Rendering</label><select id="quality"><option value="balanced">Balanced</option><option value="high">High detail</option><option value="low">Performance</option></select><label for="light">Light</label><select id="light"><option>Late afternoon</option><option>Overcast</option><option>Blue hour</option></select>
-<details open><summary>Custom faults</summary><label for="target">Target</label><select id="target"></select><label for="severity">Impairment <output id="severityValue">50%</output></label><input id="severity" type="range" min="0" max="100" value="50"><label for="duration">Fault duration</label><select id="duration"><option value="0">Until cleared</option><option value="2">2 simulation seconds</option><option value="5">5 simulation seconds</option><option value="10">10 simulation seconds</option></select><div class="row"><button id="apply">Apply fault</button><button id="clear">Clear all</button></div><div id="faultList" role="status">No active faults</div></details>
-<button id="compare">Compare 10 s trial</button><p id="comparisonResult" role="status"></p><button id="log">Export route &amp; fault log</button><details><summary>Motion model</summary><p class="muted">Ground poses come from NeuroMechFly contact-physics trials. The city uses those cycles with interactive steering, simplified flight dynamics and per-limb impairments. The research laboratory contains the neural controller trials.</p></details></aside>
-<div class="map"><canvas id="map" width="160" height="160" aria-label="Street map and fly heading"></canvas></div><div class="telemetry"><span><small>Motion</small><b id="motion">Walk</b></span><span><small>Speed</small><b id="speed">0</b></span><span><small>Altitude</small><b id="alt">0</b></span><span><small>Travel</small><b id="dist">0</b></span></div><div class="tips">A / D steer · W / S throttle · Q / E altitude · Drag to orbit · Scroll to zoom · Space pause</div><div id="pad"><button data-key="a">↶</button><button data-key="d">↷</button><button data-key="q">↓</button><button data-key="e">↑</button></div><p id="status" role="alert"></p>
-<script>/*THREE*/</script><script>const ASSETS=/*ASSETS*/;</script><script>/*SCENE*/</script><script>/*CONTROL*/</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NEUROFLY · City arena</title>
+<style>/*STYLES*/</style>
+</head>
+<body>
+<main id="viewport" aria-label="Interactive 3D city"></main>
+<header>
+  <span class="brand">
+    <svg viewBox="0 0 38 32" fill="currentColor" aria-hidden="true">
+      <path d="M16 13C14 5 4-1 2 3c-3 6 3 12 14 12zm6 0C24 5 34-1 36 3c3 6-3 12-14 12zM15 17C6 16 2 20 2 26c6 2 11-1 13-9zm8 0c9-1 13 3 13 9-6 2-11-1-13-9z"/>
+      <circle cx="19" cy="6" r="3"/><path d="M19 10c-5 0-3 17 0 21 3-4 5-21 0-21"/>
+    </svg>NEUROFLY
+  </span>
+  <nav aria-label="Workspaces">
+    <span aria-current="page">City<span class="wide"> arena</span></span>
+    <a href="http://127.0.0.1:8765/navigation">Navigation</a>
+    <a href="RESEARCH_URL">Research</a>
+  </nav>
+  <div class="headerTools">
+    <button class="icon" data-open="help" aria-label="Controls and shortcuts" title="Controls and shortcuts" data-icon="help"></button>
+    <button class="icon" id="full" aria-label="Full screen" title="Full screen" data-icon="expand"></button>
+  </div>
+</header>
+<div class="location">
+  <button class="locationName" data-open="world"><i data-icon="pin"></i><span id="district">Old town</span><i data-icon="down"></i></button>
+  <div class="reading"><span id="lamp"></span><span id="simState">Live</span><span class="line"></span><span id="clock">00:00</span><span class="line"></span><span id="conditions">Golden hour</span></div>
+</div>
+<button class="map" data-open="world" aria-label="Open city map" title="City map and destinations">
+  <canvas id="map" width="320" height="320"></canvas><span>N</span>
+</button>
+<div class="rail">
+  <button class="icon" data-open="view" title="Camera and rendering" aria-label="Camera and rendering" data-icon="camera"></button>
+  <button class="icon" data-open="climate" title="Environment" aria-label="Environment" data-icon="sun"></button>
+  <button class="icon" data-open="fault" title="Custom faults" aria-label="Custom faults" data-icon="pulse"><span id="faultCount" hidden></span></button>
+  <button class="icon mobileHelp" data-open="help" title="Controls and shortcuts" aria-label="Controls and shortcuts" data-icon="help"></button>
+</div>
+<section class="deck" aria-label="Fly controls">
+  <div id="readouts">
+    <span><small>Speed</small><b id="speed">0.0</b> <em>mm/s</em></span>
+    <span><small>Altitude</small><b id="alt">0.0</b> <em>mm</em></span>
+    <span><small>Distance</small><b id="dist">0</b> <em>mm</em></span>
+  </div>
+  <div class="transport">
+    <div id="modes" role="group" aria-label="Movement">
+      <button data-mode="walk" aria-pressed="true"><i data-icon="walk"></i>Walk</button>
+      <button data-mode="run" aria-pressed="false"><i data-icon="run"></i>Run</button>
+      <button data-mode="fly" aria-pressed="false"><i data-icon="wing"></i>Fly</button>
+    </div>
+    <div class="playback">
+      <button class="icon" id="pause" aria-label="Pause" title="Pause (Space)" data-icon="pause"></button>
+      <button class="icon" id="reset" aria-label="Reset" title="Reset" data-icon="reset"></button>
+    </div>
+  </div>
+  <div class="pace">
+    <label for="pace">Throttle</label><input id="pace" type="range" value="70" min="0" max="100" step="any"><output id="paceValue" for="pace">70%</output>
+    <select id="rate" aria-label="Simulation speed" title="Simulation speed">
+      <option value=".125">⅛×</option><option value=".25" selected>¼×</option><option value=".5">½×</option><option value="1">1×</option><option value="2">2×</option>
+    </select>
+  </div>
+</section>
+<div id="guide"><kbd>A</kbd><kbd>D</kbd> Steer <kbd>W</kbd><kbd>S</kbd> Throttle <span id="climbGuide" hidden><kbd>Q</kbd><kbd>E</kbd> Height</span> <i data-icon="mouse"></i> Drag to orbit</div>
+<div id="pad"><button data-key="a" aria-label="Steer left" data-icon="left"></button><button data-key="d" aria-label="Steer right" data-icon="right"></button><button data-key="q" aria-label="Descend" data-icon="down"></button><button data-key="e" aria-label="Ascend" data-icon="up"></button></div>
+<button id="routeStatus" hidden title="Stop pilot"></button>
+<div id="notice" role="status"></div>
+<div id="status" role="alert"></div>
+<dialog id="drawer" aria-labelledby="drawerTitle">
+  <div class="drawerTop"><h2 id="drawerTitle"></h2><button class="icon" id="close" data-icon="close" aria-label="Close"></button></div>
+  <section id="world" data-title="City map">
+    <canvas id="atlas" width="660" height="440" aria-label="Select a district or set a waypoint"></canvas>
+    <label for="site">Relocate to district</label><select id="site"></select>
+    <label for="food">Food destination</label><select id="food"><option value="">Choose a fruit cluster</option></select>
+    <p>Choose fruit or tap a map point. The city pilot steers directly and stops at obstacles. Use A or D for manual control.</p>
+    <div class="row"><button class="accent" id="pilot" disabled>Go to waypoint</button><button id="cancelTrip" disabled>Clear</button></div>
+    <p id="mapHint" role="status"></p>
+  </section>
+  <section id="view" data-title="Camera &amp; rendering" hidden>
+    <label for="cam">Camera</label>
+    <select id="cam"><option value="macro">Macro tracking</option><option value="chase">Chase</option><option value="side">Side tracking</option><option value="top">Overhead</option><option value="orbit">Cinematic orbit</option></select>
+    <label for="zoom">Camera distance <output id="zoomValue">100%</output></label>
+    <input id="zoom" type="range" min="65" max="300" value="100">
+    <label for="quality">Graphics quality</label>
+    <select id="quality"><option value="balanced">Balanced</option><option value="high">High detail</option><option value="low">Performance</option></select>
+    <div class="row"><button id="recenter" data-icon="reset">Recenter</button><button id="photo" class="accent" data-icon="camera">Save image</button></div>
+    <button id="clean" data-icon="expand">Hide interface</button>
+    <p>Tap the scene or press H to bring the controls back.</p>
+  </section>
+  <section id="climate" data-title="Environment" hidden>
+    <label for="light">Lighting</label>
+    <select id="light"><option>Golden hour</option><option>Midday</option><option>Blue hour</option><option>Night</option></select>
+    <label for="weather">Weather</label>
+    <select id="weather"><option>Clear</option><option>Overcast</option><option>Fog</option><option>Rain</option></select>
+    <label for="wind">Flight crosswind <output id="windValue">0 mm/s</output></label>
+    <input id="wind" type="range" min="-8" max="8" value="0">
+    <label for="height">Flight height <output id="heightValue">4 mm</output></label>
+    <input type="range" id="height" min="0.2" max="75" step=".1" value="4">
+    <p>Weather changes the city rendering. Crosswind affects airborne movement.</p>
+  </section>
+  <section id="fault" data-title="Custom faults" hidden>
+    <label for="target">Target</label><select id="target"></select>
+    <label for="severity">Impairment <output id="severityValue">50%</output></label>
+    <input id="severity" type="range" min="0" max="100" value="50">
+    <label for="duration">Duration</label><select id="duration"><option value="0">Until cleared</option><option value="2">2 simulation seconds</option><option value="5">5 simulation seconds</option><option value="10">10 simulation seconds</option></select>
+    <div class="row"><button id="apply" class="accent">Apply fault</button><button id="clear">Clear all</button></div>
+    <div id="faultList" role="status">No active faults</div>
+    <button id="compare">Compare 10 s trial</button><p id="comparisonResult" role="status"></p>
+    <button id="log" data-icon="download">Export route &amp; fault log</button>
+  </section>
+  <section id="help" data-title="Controls" hidden>
+    <dl>
+      <dt>Steer left / right</dt><dd>A / D</dd><dt>Throttle</dt><dd>W / S</dd>
+      <dt>Descend / ascend</dt><dd>Q / E</dd><dt>Walk / run / fly</dt><dd>1 / 2 / 3</dd>
+      <dt>Orbit / zoom</dt><dd>Drag / scroll</dd><dt>Pause</dt><dd>Space</dd>
+      <dt>City map</dt><dd>M</dd><dt>Hide controls</dt><dd>H</dd><dt>Save image</dt><dd>P</dd>
+    </dl>
+    <p>City movement uses recorded NeuroMechFly gait cycles, interactive steering and simplified flight. Limb faults change city motion. Open Navigation for physical trials and Research for graph-controller experiments.</p>
+    <button id="fullMobile" data-icon="expand">Full screen</button>
+  </section>
+</dialog>
+<script>/*THREE*/</script><script>const ASSETS=/*ASSETS*/;</script>
+<script>/*UI*/</script><script>/*SCENE*/</script><script>/*LIFE*/</script><script>/*CONTROL*/</script>
+</body></html>

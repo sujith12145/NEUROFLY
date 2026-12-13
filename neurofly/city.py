@@ -15,6 +15,8 @@ def build_arena(research_url):
         encoded = base64.b64encode((ASSETS/filename).read_bytes()).decode("ascii")
         embedded[key] = "data:image/jpeg;base64," + encoded
     page = page.replace("RESEARCH_URL",research_url).replace("/*ASSETS*/",json.dumps(embedded,separators=(",",":")))
-    for tag,filename in (("THREE","three.min.js"),("SCENE","scene.js"),("CONTROL","control.js")):
+    for tag,filename in (("THREE","three.min.js"),("STYLES","city.css"),("UI","ui.js"),
+                         ("SCENE","scene.js"),("LIFE","streetlife.js"),("CONTROL","control.js"),
+                         ("DETAIL","detail.js"),("OPTICS","optics.js"),("MAP","map.js")):
         page = page.replace("/*"+tag+"*/",(ASSETS/filename).read_text(encoding="utf-8-sig"))
     return page.replace("/*DISTRICTS*/",(ASSETS/"districts.js").read_text(encoding="utf-8-sig"))

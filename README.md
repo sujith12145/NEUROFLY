@@ -66,7 +66,11 @@ The workspace contains verified assets for offline use. To reproduce the expert 
 
 ## Expanded city experiments
 
-The navigable rectangle is 840 × 560 mm, about 31 times the area of the original 190 × 80 mm street. Use **Experiment location** to relocate to Old town, the financial district, the harbour promenade, the botanical park or the freight terminal. These are connected parts of one world. The fly can travel between them continuously. The camera, lighting and rendering controls support overhead navigation, close-up inspection and lower-cost rendering.
+The navigable rectangle is 840 × 560 mm. Open the circular map or press **M** to relocate between Old town, the financial district, the harbour promenade, the botanical park and the freight terminal. Pick a food destination or tap the map and choose **Go to waypoint**. The city pilot steers directly to the selected point, brakes on arrival and stops at obstacles. Try **Orchard apples** from the Old town start. Manual steering takes over with A or D.
+
+The city starts at quarter speed for close-up viewing. The speed selector changes the simulation clock, including moving cars, people and fault timers. Use the camera button for macro, chase, side, overhead or orbit views. **High detail** increases render resolution and shadow detail. **Performance** skips the depth-of-field pass and dynamic shadows. Press **P** to save a PNG or **H** to hide the interface. The sun button controls lighting, rain, fog, flight height and crosswind.
+
+The city uses simplified vehicle contact bounds, waypoint steering and animated pedestrians. Its vehicle contacts and fruit arrivals are city-demo events. The Navigation page runs the independent MuJoCo trials. Choose **Step** there to advance by up to 0.060 simulated seconds and inspect the measured pose, camera feed, map and graph state.
 
 Ground animation advances with distance travelled divided by measured stride length. Acceleration, braking, boundaries and blocked movement affect the leg cycle. Flight supports crosswind and a commanded height up to 75 mm. City measurements describe the interactive motion model. The laboratory continues to run closed-loop neural damage and recovery experiments in MuJoCo.
 

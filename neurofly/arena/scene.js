@@ -12,13 +12,15 @@ function texture(key,x,y){
  const tex=loader.load(ASSETS[key]);tex.colorSpace=T.SRGBColorSpace;
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(x,y);tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return tex;
 }
-const sky=loader.load(ASSETS.sky,tex=>{tex.mapping=T.EquirectangularReflectionMapping;tex.colorSpace=T.SRGBColorSpace;scene.background=tex;scene.environment=tex;});
+const sky=loader.load(ASSETS.sky,tex=>{tex.mapping=T.EquirectangularReflectionMapping;tex.colorSpace=T.SRGBColorSpace;scene.environment=tex;});
 scene.background=new T.Color(0xadc4ca);scene.fog=new T.FogExp2(0xc6caca,.007);
 const hemi=new T.HemisphereLight(0xfff4dd,0x57646b,1.6),sun=new T.DirectionalLight(0xffdea8,3.1);
 scene.add(hemi,sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
-Object.assign(sun.shadow.camera,{left:-21,right:21,top:21,bottom:-21,near:.2,far:110});sun.shadow.normalBias=.016;
+Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:.2,far:110});sun.shadow.normalBias=.008;
+sun.shadow.camera.updateProjectionMatrix();
 const mat=(color,other={})=>new T.MeshStandardMaterial({color,roughness:.74,...other});
-const pavement=mat(0xc9c2ad,{map:texture("road",110,76)}),brick=mat(0xd3b8a5,{map:texture("brick",3,3)});
+const asphalt=texture("road",98,68);
+const pavement=mat(0x9faab0,{map:asphalt,bumpMap:asphalt,bumpScale:.042}),brick=mat(0xd3b8a5,{map:texture("brick",3,3)});
 const ground=new T.Mesh(new T.PlaneGeometry(900,620),pavement);ground.receiveShadow=true;scene.add(ground);
 let seed=6721;function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
 const concrete=mat(0xbeb8a8), trim=mat(0xb2aa96),paint=mat(0xe6cc8a), metal=mat(0x3e5356,{metalness:.6}), glass=mat(0x45636d,{metalness:.65,roughness:.24}), lit=mat(0xc7bfa6,{emissive:0x44321e}),black=mat(0x272c2d),leaf=mat(0x657248),bark=mat(0x625143);
@@ -55,28 +57,28 @@ for(let i=0;i<14;i++){
 }
 for(let k=0;k<220;k++){const x=(rand()-.5)*185,y=(rand()-.5)*25;item(ball,concrete,x,y,.016,.05+rand()*.12,.04+rand()*.1,.025,rand()*4)}
 /*DISTRICTS*/
+/*DETAIL*/
 for(const [material,groups] of batches)for(const [geo,transforms] of groups){
- const mesh=new T.InstancedMesh(geo,material,transforms.length);transforms.forEach((v,i)=>mesh.setMatrixAt(i,v));mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh)
+ const mesh=new T.InstancedMesh(geo,material,transforms.length);
+ transforms.forEach((v,i)=>mesh.setMatrixAt(i,v));
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ scene.add(mesh);
 }
+batches.clear();
 const fly=new T.Group();scene.add(fly);
-const parts=ASSETS.anatomy.map(part=>{
- const geom=new T.BufferGeometry();geom.setAttribute("position",new T.Float32BufferAttribute(part.v,3));geom.setIndex(part.i);geom.computeVertexNormals();
- const eye=part.name.includes("Eye"), wing=part.name.endsWith("Wing"), abdomen=/^A\d/.test(part.name);
- const color=eye?0xa8270b:wing?0xcfcab1:abdomen?(part.name==="A3"||part.name==="A5"?0x593721:0x98632e):/Femur|Tibia|Tarsus/.test(part.name)?0x794422:0x8e602e;
- const surface=mat(color,{metalness:eye?.25:.08,roughness:eye?.29:.55,side:T.DoubleSide,transparent:wing,opacity:wing?.54:1,depthWrite:!wing});
- const mesh=new T.Mesh(geom,surface);mesh.castShadow=!wing;mesh.receiveShadow=true;fly.add(mesh);return mesh
-});
-function weather(){
- const i=ui("light").selectedIndex;sun.intensity=[3.1,.95,.8][i];hemi.intensity=[1.6,1.9,.9][i];
- sun.color.setHex([0xffdea8,0xe6eaf4,0xffab78][i]);hemi.color.setHex([0xfff4dd,0xd8e3ef,0x7e9ed8][i]);scene.backgroundIntensity=[.88,.65,.19][i];renderer.toneMappingExposure=[1,.93,.8][i];scene.fog.color.setHex([0xc6caca,0xaab5be,0x596575][i])
+const parts=ASSETS.anatomy.map(createPart);
+/*OPTICS*/
+function resize(){
+ renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ if(filmTarget)filmTarget.setSize(renderer.domElement.width,renderer.domElement.height);
 }
-ui("light").onchange=weather;weather();
-function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
 addEventListener("resize",resize);resize();
 
 ui("quality").onchange=()=>{
  const high=ui("quality").value==="high", low=ui("quality").value==="low";
- renderer.setPixelRatio(low?.8:Math.min(devicePixelRatio,high?2:1.25));
+ renderer.setPixelRatio(low?.8:high?Math.max(1.25,Math.min(devicePixelRatio,2)):Math.min(devicePixelRatio,1.25));
+ streetLife.setQuality(ui("quality").value);
  renderer.shadowMap.enabled=!low;
  sun.shadow.mapSize.set(high?2048:1024,high?2048:1024);
  if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}

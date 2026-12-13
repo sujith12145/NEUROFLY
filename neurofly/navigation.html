@@ -1,75 +1,748 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEUROFLY | Visual navigation</title><style>
-*{box-sizing:border-box}body{margin:0;background:#0c161a;color:#edf4ef;font:15px/1.5 "Segoe UI",sans-serif}header,main{max-width:1450px;margin:auto;padding:18px 3vw}header{display:flex;align-items:center;gap:20px;border-bottom:1px solid #37454a}header b{letter-spacing:.19em;color:#a9e6bd}a{color:#a9e6bd}header a{margin-left:auto}h1{font:36px/1.1 Georgia,serif;margin:14px 0 20px}h2{font:23px Georgia,serif;margin:0 0 12px}.layout{display:grid;grid-template-columns:minmax(320px,1.45fr) minmax(320px,1fr);gap:16px}.panel{background:#152328;border:1px solid #35474c;border-radius:12px;padding:16px;margin-bottom:14px}label{display:inline-flex;flex-direction:column;font-size:12px;color:#b7ccc8;gap:4px}button,select,input{background:#23363a;border:1px solid #52676a;color:white;border-radius:5px;font:inherit;padding:6px 9px;max-width:100%}button{cursor:pointer}button:hover{border-color:#a9e6bd}#go{color:#11251b;background:#a9e6bd;font-weight:700}.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:8px 0}.row input[type=number]{width:76px}canvas,img{display:block;width:100%;border-radius:7px}#camera{aspect-ratio:12/7;object-fit:contain;background:#0b1113}#map{cursor:crosshair;background:#101a1e}.muted,small{color:#adbfbe}#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#stats span{padding:8px;background:#1c2e32;border-radius:6px}#stats b{display:block;color:#eff9e5}summary{cursor:pointer}pre{white-space:pre-wrap;word-break:break-word;font-size:12px}#error{color:#ffba99}#status{color:#bbefd2}.eye{image-rendering:pixelated}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffcd7b}@media(max-width:800px){.layout{grid-template-columns:1fr}h1{font-size:29px}}
-
-:root{color-scheme:light;--ink:#172e30;--teal:#126957;--line:#ccd9d2;--paper:#f7f9f5}
-body{background:#e9efe9;color:var(--ink);font-family:"Segoe UI",sans-serif}
-header{max-width:none;padding:13px max(3vw,calc((100vw - 1450px)/2));background:#142e30;color:#d6e8de;border:0}
-header b{font-size:19px;color:#bcf3c6}header a{color:#d6e8de}
-main{padding-top:24px}.mast{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:18px}
-h1{font:600 clamp(29px,3vw,44px)/1.05 Georgia,serif;letter-spacing:-.04em;margin:0}
-h2{color:var(--ink);font:600 22px/1.2 Georgia,serif}
-.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 3px 12px #1738320a}
-.layout{grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);align-items:start}
-label{color:#405751;font-size:12px;font-weight:600}button,select,input{color:var(--ink);background:white;border:1px solid #acbfb4;border-radius:6px;min-height:34px}
-button{font-weight:600;transition:background .15s}button:hover{background:#e1efe5;border-color:var(--teal)}#go,#reset{background:var(--teal);color:white;border-color:var(--teal)}
-#go{padding-inline:20px}#status{color:#165746;background:#d7ebda;border:1px solid #aecfb8;padding:5px 12px;border-radius:20px;font:600 13px/1.4 Consolas,monospace}
-#camera,#map,#eyes{border:1px solid #344947;background:#112124}
-#camera{object-fit:contain}#legend,.muted,small{color:#4e655e}#stats{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));margin:12px 0}#stats span{background:#e6eee7;font-size:12px;color:#415c50}#stats b{color:#183e32;font:600 17px Consolas,monospace;margin-top:3px}summary{font-weight:600;color:#244d3e}details pre{max-height:230px;overflow:auto}#error{color:#942d19}.panel>.row:first-child{margin-top:0}.viewbar{display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px}.viewbar h2{margin:0}
-@media(max-width:820px){.layout{grid-template-columns:1fr}.mast{align-items:center}header{gap:9px}main{padding:14px}.panel{padding:13px}.mast h1{font-size:28px}}
-</style></head><body><header><b>NEUROFLY</b><span>Navigation laboratory</span><a href="/">City arena</a></header><main><div class="mast"><h1>Visual navigation</h1><strong id="status" role="status">Connecting…</strong></div><div class="layout"><div><section class="panel"><div class="row"><label>Scenario<select id="scene"></select></label><label>Difficulty<select id="difficulty"><option>1</option><option>2</option><option>3</option></select></label><label>Seed<input id="seed" type="number" min="0" max="100000" value="19"></label><button id="reset">Load / reset</button></div>
-<div class="viewbar"><h2>Simulation</h2><label>Camera or sensor<select id="view"><option>Third person</option><option>Left camera</option><option>Right camera</option><option>Stereo cameras</option><option>Left eye</option><option>Right eye</option><option>Combined eyes</option><option>Object detection</option><option>Motion detection</option><option>Visual field</option></select></label></div><img id="camera" alt="Live MuJoCo camera"><canvas id="eyes" class="eye" width="650" height="130" aria-label="Measured eye channels"></canvas><small id="legend"></small>
-</section><section class="panel"><h2>Movement and neural control</h2><div class="row"><label>Graph controller<select id="condition"><option>healthy</option><option>damaged</option><option>fine_tuned</option><option>rewired</option></select></label><label>Lateral force<input id="wind" type="number" step=".02" min="-.2" max=".2" value="0"></label><button id="disturb">Apply force</button><label>A* detours<input type="checkbox" id="planner" checked></label></div><div id="stats"></div><details><summary>Sensory signals and neural activity</summary><pre id="debug"></pre></details></section>
-<section class="panel"><details><summary>Paired research results</summary><pre id="study">Loading measurements…</pre></details></section></div><div><section class="panel"><h2>Destination map</h2><canvas id="map" width="600" height="420" aria-label="Map of the physical arena. Click to place a waypoint."></canvas><small>Click to place a waypoint. Green shows travel, blue shows the planned detour and amber shows the current movement reference. Coordinates in cm.</small><div class="row"><label>Destination name<input list="names" id="dest" placeholder="Choose an object"><datalist id="names"></datalist></label><button id="select">Select</button><button id="go">Go</button><button id="pause">Pause</button><button id="cancel">Cancel</button></div><div id="error" role="alert"></div></section>
-<section class="panel"><details><summary>Environment editor</summary><div class="row"><label>Object<select id="object"></select></label><label>Appearance<select id="kind"></select></label><label>Movement<select id="pattern"></select></label></div><div class="row"><label>X (cm)<input type="number" id="x" value=".65" step=".05"></label><label>Y (cm)<input type="number" id="y" value=".12" step=".05"></label><label>Angle (°)<input type="number" id="angle" value="0" step="15"></label><label>Motion rate<input type="number" id="speed" value="1" step=".25"></label><label>Size<select id="size"><option>1</option><option>2</option></select></label><label>Collision<input type="checkbox" checked id="solid"></label></div><div class="row"><button id="add">Add</button><button id="edit">Apply edits</button><button id="remove">Remove</button></div></details></section></div></div></main><script>
-const $=id=>document.getElementById(id);
-const scenes=['Binocular food','Binocular crossing','Food','Rocks','Moving food','Landing pad','Narrow passage','Crossing insects','Changing layout','Multiple targets','Blocked route','Neural damage','Adaptive rewiring','Wind','Follow insect','Cell maze'];
-const colors={food:'#fa9421',pad:'#3dd6d1',rock:'#706e7a',insect:'#9e4da6',plant:'#408f4d',branch:'#6b4729',leaf:'#87b83b',wall:'#6b829c',waypoint:'#fac747'};
-function opts(id,items){$(id).replaceChildren(...items.map(v=>new Option(v,v)))}
-opts('scene',scenes);opts('kind',Object.keys(colors));opts('pattern',['still','linear','circle','wander','periodic']);
-window.addEventListener("pagehide",()=>{if(state?.session)navigator.sendBeacon("/navigation",new Blob([JSON.stringify({action:"close",session:state.session})],{type:"application/json"}))});
-let state=null,serial=Promise.resolve(),active=false,timer=0, objectKey='';
-function command(action,args={}){
-  serial=serial.then(async()=>{
-    const res=await fetch('/navigation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,session:state?.session,camera:$('view').value,render:$('view').value==='Third person',...args})});
-    if(!res.ok)throw Error(await res.text() || 'The simulator did not respond.');
-    state=await res.json();$('error').textContent='';draw();
-  }).catch(e=>{active=false;$('error').textContent=e.message==='Failed to fetch'?'Connection lost. Open Start-NEUROFLY.cmd, then choose Load / reset.':e.message;$('status').textContent='Command failed'});return serial;
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEUROFLY · Visual navigation</title>
+<style>
+:root {
+  color-scheme:dark;
+  --bg:#0a1017;
+  --panel:#111b25;
+  --field:#0e1620;
+  --line:#293948;
+  --ink:#f1f6fa;
+  --dim:#9bafbf;
+  --mint:#69f1cb;
+  --gold:#ffbd73;
+  --blue:#84baff;
+  --mono:"Cascadia Mono",Consolas,monospace;
 }
-async function loop(){if(!active)return;await command('step');if(active && state?.status==='Running')timer=setTimeout(loop,12);else active=false}
-function stop(){active=false;clearTimeout(timer)}
-$('reset').onclick=()=>{stop();objectKey='';command('reset',{scene:$('scene').value,seed:+$('seed').value,difficulty:+$('difficulty').value})};
-$('go').onclick=async()=>{if(active)return;await command('go');if(state?.status==='Running'&&!active){active=true;loop()}};
-for(const id of ['pause','cancel'])$(id).onclick=()=>{stop();command(id)};
-$('planner').onchange=()=>command('planner',{enabled:$('planner').checked});$('condition').onchange=()=>command('condition',{condition:$('condition').value});$('disturb').onclick=()=>command('wind',{wind:+$('wind').value});
-const name=o=>o.kind+' '+(o.id+1);
-$('select').onclick=()=>{let d=$('dest').value.toLowerCase(),o=state?.objects.find(v=>name(v)===d||v.kind===d);if(o)command('select',{id:o.id});else $('error').textContent='Choose a destination listed on the map.'};
-function fields(){return {id:+$('object').value,kind:$('kind').value,x:+$('x').value,y:+$('y').value,pattern:$('pattern').value,size:+$('size').value,angle:+$('angle').value,speed:+$('speed').value,solid:$('solid').checked}}
-for(const a of ['add','edit','remove'])$(a).onclick=()=>command(a,fields());
-function editFields(){const o=state?.objects.find(o=>o.id===+$('object').value);if(!o)return;for(const k of ['kind','x','y','speed','size','angle','pattern'])$(k).value=o[k];$('solid').checked=o.solid}
-$('object').onchange=editFields;
-const px=x=>(x+1)*150,py=y=>(1.4-y)*150;
-$('map').onclick=e=>{const b=e.target.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*4-1,y=1.4-(e.clientY-b.top)/b.height*2.8;
-if(!state)return;const obj=state.objects.find(o=>Math.hypot(o.xy[0]-x,o.xy[1]-y)<.13*o.size);
-command(obj?'select':'waypoint',obj?{id:obj.id}:{x,y})};
-function map(){const ctx=$('map').getContext('2d'),s=state;ctx.clearRect(0,0,600,420);ctx.strokeStyle='#233539';ctx.lineWidth=1;
-for(let k=0;k<600;k+=30){ctx.beginPath();ctx.moveTo(k,0);ctx.lineTo(k,420);ctx.moveTo(0,k);ctx.lineTo(600,k);ctx.stroke()}
-const x=px(s.xy[0]),y=py(s.xy[1]);let mode=$('view').value;
-if(['Visual field','Object detection','Motion detection'].includes(mode))s.rays.forEach((d,i)=>{let a=s.yaw+(i<26?i*6:(i-26)*6-150)*Math.PI/180;
-ctx.strokeStyle=mode==='Motion detection'?(Math.abs(s.flow[i])>.015?'#ffae66':'#244045'):(s.hits[i]>=0?'#64a79c':'#284245');ctx.beginPath();let sx=px(s.eye_pose[0]),sy=py(s.eye_pose[1]);a+=s.eye_pose[2]-s.yaw;ctx.moveTo(sx,sy);ctx.lineTo(sx+150*d*Math.cos(a),sy-150*d*Math.sin(a));ctx.stroke()});
-for(const o of s.objects){const [u,v]=[px(o.xy[0]),py(o.xy[1])];ctx.fillStyle=colors[o.kind];ctx.save();ctx.translate(u,v);ctx.rotate(-o.angle*Math.PI/180);if(['wall','branch'].includes(o.kind))ctx.fillRect(-34.5*o.size,-6.75*o.size,69*o.size,13.5*o.size);else{ctx.beginPath();ctx.arc(0,0,15*o.size,0,2*Math.PI);ctx.fill()}ctx.restore();if(o.id===s.target){ctx.strokeStyle='#ffc86e';ctx.beginPath();ctx.arc(u,v,23*o.size,0,7);ctx.stroke()}ctx.fillStyle='#f5f5e9';ctx.fillText(name(o),u+12,v-12)}
-ctx.strokeStyle='#82b5d5';ctx.beginPath();s.global_route.forEach(([u,v],i)=>i?ctx.lineTo(px(u),py(v)):ctx.moveTo(px(u),py(v)));ctx.stroke();ctx.strokeStyle='#9de8b8';ctx.lineWidth=2;ctx.beginPath();s.path.forEach(([u,v],i)=>i?ctx.lineTo(px(u),py(v)):ctx.moveTo(px(u),py(v)));ctx.stroke();let a=s.yaw+.4*s.commands[0];ctx.strokeStyle='#efb568';ctx.setLineDash([4,4]);ctx.beginPath();s.plan.forEach(([u,v],i)=>i?ctx.lineTo(px(u),py(v)):ctx.moveTo(px(u),py(v)));ctx.stroke();ctx.setLineDash([]);ctx.save();ctx.translate(x,y);ctx.rotate(-s.yaw);ctx.fillStyle='#e4fae9';ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(-7,-5);ctx.lineTo(-7,5);ctx.closePath();ctx.fill();ctx.restore()}
-function eyes(){const sensor=$('view').value;if(['Left camera','Right camera','Stereo cameras'].includes(sensor)){
-$('camera').hidden=false;$('camera').style.display='block';$('eyes').style.display='none';$('legend').textContent='Flybody head cameras · 80 × 80 pixels per eye';return}
-const mode=$('view').value,c=$('eyes'),ctx=c.getContext('2d');$('camera').hidden=mode!=='Third person';$('camera').style.display=mode==='Third person'?'block':'none';c.style.display=mode==='Third person'?'none':'block';const indices=mode==='Left eye'?Array.from({length:26},(_,i)=>25-i):mode==='Right eye'?Array.from({length:26},(_,i)=>51-i):[...Array.from({length:26},(_,i)=>25-i),...Array.from({length:26},(_,i)=>51-i)];
-ctx.fillStyle='#101a1e';ctx.fillRect(0,0,650,130);indices.forEach((i,j)=>{const id=state.hits[i],o=state.objects.find(o=>o.id===id),h=8+105*(1-state.rays[i]/3);ctx.fillStyle=mode==='Motion detection'?(state.flow[i]>.015?'#ff9b68':state.flow[i]<-.015?'#71c4ff':'#455960'):(o?colors[o.kind]:id>=12?'#71879a':'#243539');ctx.fillRect(j*650/indices.length,120-h,650/indices.length-1,h)});$('legend').textContent=mode==='Third person'?'Live physical simulation · Flybody walking expert drives the legs.':mode==='Motion detection'?'Range change per sensing update. Orange approaches; blue recedes. Signed adjacent-facet motion is available in the signal panel.':'Eye samples by bearing. Bar height shows proximity; color identifies the visible surface.'}
-function draw(){if(!state)return;const s=state;if(s.frame)$('camera').src=s.frame;$('status').textContent=s.status+' · '+s.time.toFixed(2)+' s';$('condition').value=s.condition;$('planner').checked=s.planner;
-const key=s.objects.map(o=>name(o)).join('|');if(key!==objectKey){objectKey=key;$('names').replaceChildren(...s.objects.map(o=>new Option(name(o))));const old=$('object').value;$('object').replaceChildren(...s.objects.map(o=>new Option(name(o),o.id)));if(s.objects.some(o=>String(o.id)===old))$('object').value=old;editFields()}
-const target=s.objects.find(o=>o.id===s.target);if(document.activeElement!==$('dest'))$('dest').value=name(target);
-const stats={'Target range':s.distance.toFixed(2)+' cm','Travel':s.travel.toFixed(2)+' cm','Speed':s.speed.toFixed(2)+' cm/s','Heading':Math.round(s.yaw*180/Math.PI)+'°','Local replans':s.replans,'Contact events':s.collisions,'Turn command':s.commands[0].toFixed(2)};
-if(s.scene==='Follow insect'){stats['Following range']='0.24–0.50 cm';stats['Longest follow']=s.follow_dwell_s.toFixed(2)+' / 0.40 s';stats['Reacquisitions']=s.reacquisitions}
-if(s.scene==='Follow insect' && s.contact_s!==undefined){stats['Time in contact']=s.contact_s.toFixed(3)+' s'}
-if(s.scene==='Cell maze'){stats['Exit threshold']='0.17 cm';stats['Obstacle map']='Observed surfaces'}
-$('stats').replaceChildren(...Object.entries(stats).map(([k,v])=>{let el=document.createElement('span'),b=document.createElement('b');el.append(k,b);b.textContent=v;return el}));
-$('debug').textContent='Detected surface IDs: '+[...new Set(s.hits.filter(i=>i>=0))].join(', ')+'\nEye features: '+s.features.map(x=>x.toFixed(2)).join(' ')+'\nTurn / pace: '+s.commands.map(x=>x.toFixed(2)).join(' ')+ '\nFacet motion: '+s.motion.map(x=>x.toFixed(2)).join(' ')+'\nSpatial contrast: '+s.contrast.map(x=>x.toFixed(2)).join(' ')+'\nGraph activity (node order): '+s.activity.map(x=>x.toFixed(2)).join(' ');map();eyes()}
-$('view').onchange=()=>{if(state){draw();command('view')}};fetch('/navigation-study').then(r=>r.json()).then(s=>{$('study').textContent=s.summary?Object.entries(s.summary).map(([k,v])=>k+': '+v.successes+'/'+v.n+' arrived, '+v.collision_events+' contact events').join('\n'):'No completed comparison yet.'});$('reset').click();
-</script></body></html>
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",Arial,sans-serif}
+a {text-decoration:none;color:inherit}
+button,input,select {font:inherit;color:inherit;min-width:0;max-width:100%}
+button,select,input:not([type=checkbox]) {padding:8px 11px;border-radius:7px;border:1px solid #354859;background:var(--field);min-height:36px}
+button,select,summary,input[type=checkbox] {cursor:pointer}
+button {display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:600;white-space:nowrap;transition:background .15s,border-color .15s}
+button:hover:enabled,select:hover:enabled {background:#223444;border-color:#5f788c}
+button:disabled,select:disabled,input:disabled {opacity:.47;cursor:default}
+button.primary {background:var(--mint);border-color:var(--mint);color:#09221f;min-width:92px}
+button.primary:hover:enabled {background:#8ff3e0;border-color:#8ff3e0}
+button.critical:hover:enabled {color:#ffac99;border-color:#b06459}
+:focus-visible {outline:2px solid var(--mint);outline-offset:3px}
+label {display:grid;gap:5px;color:var(--dim);font-size:12px;font-weight:500;min-width:0}
+label input,label select {font-size:14px;font-weight:400;color:var(--ink);width:100%}
+input[type=checkbox] {accent-color:var(--mint);width:16px;height:16px;margin:0}
+.check {display:flex;gap:8px;align-items:center;min-height:38px;color:var(--ink);font-size:13px}
+header {background:#0a1419;border-bottom:1px solid var(--line)}
+.wrap {width:min(1512px,94vw);margin:auto}
+nav,.bar,.heading,.legend,.cluster,.controls {display:flex;align-items:center;gap:10px}
+nav {min-height:62px;gap:28px;color:var(--dim);font-weight:500}
+.brand {display:flex;align-items:center;gap:10px;margin-right:16px;font-weight:750;color:var(--ink);letter-spacing:.15em;font-size:16px}
+.brand svg {width:33px;height:30px;color:var(--mint)}
+nav a:not(.brand) {align-self:stretch;display:flex;align-items:center;position:relative}
+nav a:hover,nav a[aria-current] {color:var(--mint)}
+nav [aria-current]::after {content:"";height:2px;position:absolute;bottom:0;inset-inline:0;background:var(--mint)}
+main {padding-bottom:40px}
+.heading,.bar {justify-content:space-between}
+.heading {margin:23px 0 17px}
+h1,h2,p {margin:0}
+h1 {font-weight:600;letter-spacing:-.04em;font-size:clamp(24px,2.25vw,34px)}
+h2,summary {font-size:16px;line-height:1.3;font-weight:600;letter-spacing:-.015em}
+h2 {display:flex;align-items:center;gap:10px}
+#status {display:inline-flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:var(--mint)}
+#status::before {content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}
+#status[data-state=Paused],#status[data-state=Loading] {color:var(--gold)}
+#status[data-state=Failed],#status[data-state=Error] {color:#ff997d}
+#clock {font:14px var(--mono);color:var(--dim);min-width:76px;text-align:right;border-left:1px solid var(--line);margin-left:5px;padding-left:12px}
+.panel {background:var(--panel);border:1px solid var(--line);border-radius:13px;min-width:0}
+.controls {justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 17px}
+.controls .cluster,.fields {align-items:end}
+.controls .cluster:first-child {flex:1;display:grid;grid-template-columns:minmax(140px,260px) 86px 88px auto;justify-content:start}
+.controls .actions {align-self:end}
+#reset.pending {color:var(--mint);border-color:var(--mint)}
+#step {color:#cfe0ee}
+.play,.pause,.next {display:inline-block;width:0;height:0;border:6px solid transparent;border-left:9px solid currentColor;border-right:0}
+.pause {width:9px;height:11px;border:solid currentColor;border-width:0 3px}
+.next {position:relative;margin-right:3px}
+.next::after {content:"";position:absolute;right:-3px;top:-6px;height:12px;border-right:2px solid currentColor}
+#notice,#error {margin:12px 0;padding:10px 14px;border-radius:8px;color:var(--gold);background:#30261d}
+#error {color:#ffb29f;background:#371e20}
+#notice:empty,#error:empty {display:none}
+.layout {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.bar {min-height:62px;padding:12px 17px}
+.bar select {font-size:13px;max-width:180px}
+#view {width:clamp(112px,15vw,177px)}
+#expand {padding:8px;min-width:36px}
+.expand-icon {width:15px;height:15px;background:linear-gradient(currentColor,currentColor) left top/5px 2px,linear-gradient(currentColor,currentColor) left top/2px 5px,linear-gradient(currentColor,currentColor) right top/5px 2px,linear-gradient(currentColor,currentColor) right top/2px 5px,linear-gradient(currentColor,currentColor) left bottom/5px 2px,linear-gradient(currentColor,currentColor) left bottom/2px 5px,linear-gradient(currentColor,currentColor) right bottom/5px 2px,linear-gradient(currentColor,currentColor) right bottom/2px 5px;background-repeat:no-repeat}
+#viewport,.mapbox {position:relative;display:grid;place-items:center;overflow:hidden;background:#080e14;border-block:1px solid var(--line)}
+#viewport {aspect-ratio:12/7}
+#camera,#eyes,#map {display:block;width:100%;max-height:100%;min-width:0}
+#camera {position:absolute;inset:0;object-fit:contain;height:100%}
+#camera.stereo {image-rendering:pixelated}
+#cameraPane {display:flex;flex-direction:column}
+#cameraPane:fullscreen {height:100vh;border:0;border-radius:0}
+#cameraPane:fullscreen #viewport {flex:1;min-height:0;aspect-ratio:auto}
+#map {cursor:crosshair;aspect-ratio:10/7;touch-action:manipulation}
+#coordinates {font:12px var(--mono);color:var(--dim)}
+#legend,.legend,.hint,.loading {color:var(--dim);font-size:12px}
+#legend {padding:12px 17px;min-height:44px}
+.legend {flex-wrap:wrap;gap:6px 16px;padding:12px 17px}
+.legend span {display:flex;align-items:center;gap:6px}
+.legend span::before {content:"";display:block;width:14px;border-top:2px solid var(--swatch)}
+.legend .reference::before {border-top-style:dashed}
+.dest-row {display:flex;align-items:end;gap:9px;padding:0 17px 14px}
+.dest-row label {flex:1}
+.map-hint {padding:0 17px 16px}
+#stats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px;padding:14px 17px 17px;border-top:1px solid var(--line);margin-top:auto}
+#stats span {color:var(--dim);font-size:12px}
+#stats b {display:block;margin-top:3px;color:var(--ink);font:500 clamp(14px,1.27vw,19px)/1.3 var(--mono)}
+#stats span:first-child b {color:var(--mint)}
+#stats span.extended {grid-column:span 2}
+.panel-body {padding:17px}
+.fields {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+#controller .fields {grid-template-columns:minmax(120px,1fr) minmax(90px,.7fr) auto auto}
+#signals {display:block;width:100%;height:54px;margin:12px 0 6px;background:var(--field);border-radius:6px}
+#signal-header {padding-top:13px;margin-top:15px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+#neuronCount {font:12px var(--mono);color:var(--dim)}
+summary {cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker {display:none}
+summary::after {content:"+";font-size:20px;font-weight:400;color:var(--dim)}
+details[open]>summary::after {content:"−"}
+details.panel {padding:15px 17px}
+details.panel + details {margin-top:12px}
+#raw {margin-top:14px}
+#raw summary {font-size:13px;color:var(--dim)}
+pre {font:13px/1.55 var(--mono);max-height:230px;overflow:auto;margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#editor .cluster {flex-wrap:wrap;margin-top:14px}
+#editor .hint {margin-top:10px}
+.loading {display:flex;align-items:center;gap:10px}
+.loading::before {content:"";width:13px;height:13px;border:2px solid var(--line);border-top-color:var(--mint);border-radius:50%;animation:spin .9s linear infinite}
+@keyframes spin {to{transform:rotate(360deg)}}
+@media(max-width:1110px){
+  .controls .cluster:first-child {grid-template-columns:minmax(140px,1fr) 73px 80px auto}
+  #controller .fields {grid-template-columns:1fr 1fr}
+  #stats {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .controls .actions {gap:6px}
+  .controls button {padding-inline:10px}
+}
+@media(max-width:920px) {
+  .layout {grid-template-columns:minmax(0,1fr)}
+  .controls .cluster:first-child {flex-basis:100%}
+  #stats {grid-template-columns:repeat(4,minmax(0,1fr))}
+  nav {gap:18px}
+}
+@media(max-width:600px){
+  .wrap {width:calc(100% - 24px)}
+  .brand {width:100%;margin-right:0;padding-top:14px}
+  nav {min-height:0;flex-wrap:wrap;gap:0 19px;font-size:13px}
+  nav a:not(.brand) {min-height:44px}
+  .heading {margin:16px 0;align-items:start;flex-direction:column;gap:6px}
+  .bar {padding:10px 12px;min-height:56px}
+  .bar h2 {font-size:14px}
+  .controls {padding:12px}
+  .controls .cluster:first-child {grid-template-columns:1fr 1fr 1.25fr;gap:8px}
+  .controls label:first-child {grid-column:1/-1}
+  .controls .actions {display:grid;width:100%;grid-template-columns:1.1fr 1fr .85fr .9fr}
+  .controls button {min-width:0;padding-inline:4px;font-size:13px}
+  .actions .pause,.next {display:none}
+  #stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .layout {gap:12px;margin-top:12px}
+  .bar .cluster {gap:6px}
+  .bar select {max-width:127px}
+  .legend {gap:6px 12px}
+}
+@media(min-width:465px) and (max-width:600px) {
+  nav {min-height:54px;gap:13px;flex-wrap:nowrap;font-size:12px}
+  .brand {width:auto;padding-top:0;letter-spacing:1.8px;font-size:14px;gap:7px;margin-right:auto}
+  .heading {flex-direction:row;align-items:center;margin:13px 0}
+  .controls .cluster:first-child {grid-template-columns:minmax(0,1fr) 68px 68px 88px}
+  .controls label:first-child {grid-column:auto}
+  .controls label input,.controls label select {font-size:13px;padding:5px 7px}
+  .bar select {width:160px!important;max-width:160px}
+  #stats {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<nav class="wrap" aria-label="NEUROFLY">
+  <a class="brand" href="/" aria-label="Neurofly city arena">
+    <svg viewBox="0 0 38 32" fill="currentColor" aria-hidden="true">
+      <path d="M16 13C14 5 4-1 2 3c-3 6 3 12 14 12zm6 0C24 5 34-1 36 3c3 6-3 12-14 12zM15 17C6 16 2 20 2 26c6 2 11-1 13-9zm8 0c9-1 13 3 13 9-6 2-11-1-13-9z"/>
+      <circle cx="19" cy="6" r="3"/><path d="M19 10c-5 0-3 17 0 21 3-4 5-21 0-21"/>
+    </svg>NEUROFLY
+  </a>
+  <a href="/">City arena</a>
+  <a href="/navigation" aria-current="page">Navigation</a>
+  <a href="/research">Research</a>
+</nav>
+</header>
+<main class="wrap">
+  <div class="heading">
+    <h1>Visual navigation</h1>
+    <div class="cluster">
+      <strong id="status" role="status" data-state="Loading">Connecting…</strong>
+      <span id="clock" aria-label="Simulation time">— s</span>
+    </div>
+  </div>
+  <section class="controls panel" aria-label="Trial controls">
+    <div class="cluster">
+      <label>Scenario<select id="scene"></select></label>
+      <label>Difficulty<select id="difficulty"><option>1</option><option>2</option><option>3</option></select></label>
+      <label>Seed<input id="seed" type="number" min="0" max="100000" required value="19"></label>
+      <button id="reset">Load / reset</button>
+    </div>
+    <div class="cluster actions">
+      <button class="primary" id="go" title="Start or resume (Space)"><i class="play"></i><span id="goText">Go</span></button>
+      <button id="pause" title="Pause (Space)"><i class="pause"></i>Pause</button>
+      <button id="step" title="Advance up to 60 simulated milliseconds (N)"><i class="next"></i>Step</button>
+      <button class="critical" id="cancel">Cancel</button>
+    </div>
+  </section>
+  <p id="notice" role="status"></p>
+  <p id="error" role="alert"></p>
+  <div class="layout">
+    <section class="panel" id="cameraPane">
+      <div class="bar">
+        <h2>Simulation</h2>
+        <div class="cluster">
+          <select id="view" aria-label="Camera or sensor">
+            <optgroup label="Camera"><option>Third person</option><option>Left camera</option><option>Right camera</option><option>Stereo cameras</option></optgroup>
+            <optgroup label="Sensor data"><option>Left eye</option><option>Right eye</option><option>Combined eyes</option><option>Object detection</option><option>Motion detection</option><option>Visual field</option></optgroup>
+          </select>
+          <button id="expand" aria-label="Expand simulation" title="Expand simulation (F)"><i class="expand-icon"></i></button>
+        </div>
+      </div>
+      <div id="viewport">
+        <div class="loading" id="loading">Preparing the physical simulation…</div>
+        <img id="camera" hidden alt="MuJoCo simulation">
+        <canvas id="eyes" hidden width="1300" height="320" aria-label="Measured eye channels"></canvas>
+      </div>
+      <p id="legend"></p>
+      <div id="stats"></div>
+    </section>
+    <section class="panel">
+      <div class="bar"><h2>Destination map</h2><span id="coordinates">4 × 2.8 cm</span></div>
+      <div class="mapbox">
+        <canvas id="map" aria-label="Interactive arena map. Choose an object below or place a waypoint in the environment editor." width="1200" height="840"></canvas>
+      </div>
+      <div class="legend">
+        <span style="--swatch:var(--mint)">Travel</span>
+        <span style="--swatch:var(--blue)">Detour</span>
+        <span class="reference" style="--swatch:var(--gold)">Reference</span>
+      </div>
+      <div class="dest-row">
+        <label>Destination<select id="dest"></select></label>
+        <button id="select">Select</button>
+      </div>
+      <p class="hint map-hint">Pick an object on the map or tap open ground to set a waypoint.</p>
+    </section>
+    <section class="panel panel-body" id="controller">
+      <h2>Neural control</h2>
+      <div class="fields">
+        <label>Graph controller<select id="condition"><option value="healthy">Healthy</option><option value="damaged">Damaged</option><option value="fine_tuned">Fine-tuned</option><option value="rewired">Rewired</option></select></label>
+        <label>Lateral force<input id="wind" type="number" step="any" min="-.2" max=".2" value="0" required></label>
+        <button id="disturb">Apply force</button>
+        <label class="check"><input type="checkbox" id="planner" checked>A* detours</label>
+      </div>
+      <div id="signal-header"><strong>Graph activity</strong><span id="neuronCount"></span></div>
+      <canvas id="signals" width="1300" height="108" aria-label="Measured activity of each graph node in index order"></canvas>
+      <p class="hint">Teal indicates positive activity and amber indicates negative activity.</p>
+      <details id="raw"><summary>Sensory signals and node values</summary><pre id="debug"></pre></details>
+    </section>
+    <div>
+      <details class="panel" id="editor">
+        <summary>Environment editor</summary>
+        <div class="fields">
+          <label>Object<select id="object"></select></label>
+          <label>Appearance<select id="kind"></select></label>
+          <label>Movement<select id="pattern"></select></label>
+          <label>X (cm)<input type="number" id="x" value=".65" min="-.92" max="2.92" step="any" required></label>
+          <label>Y (cm)<input type="number" id="y" value=".12" min="-1.32" max="1.32" step="any" required></label>
+          <label>Angle (°)<input type="number" id="angle" value="0" min="-180" max="180" step="any" required></label>
+          <label>Motion rate<input type="number" id="speed" value="1" min="0" max="5" step="any" required></label>
+          <label>Size<select id="size"><option>1</option><option>2</option></select></label>
+          <label class="check"><input type="checkbox" checked id="solid">Collision</label>
+        </div>
+        <div class="cluster">
+          <button id="add">Add</button><button id="edit">Apply edits</button>
+          <button id="remove" class="critical">Remove</button><button id="waypoint">Set waypoint</button>
+        </div>
+        <p class="hint">Waypoints use the X and Y coordinates above.</p>
+      </details>
+      <details class="panel"><summary>Paired research results</summary><pre id="study">Loading measurements…</pre></details>
+      <details class="panel"><summary>Keyboard controls</summary><pre>Space   Start or pause
+N       Step the simulator
+F       Toggle fullscreen
+Esc     Leave fullscreen</pre></details>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const scenes = ['Binocular food','Binocular crossing','Food','Rocks','Moving food','Landing pad','Narrow passage','Crossing insects','Changing layout','Multiple targets','Blocked route','Neural damage','Adaptive rewiring','Wind','Follow insect','Cell maze'];
+const colors = {food:'#ffb86b',pad:'#43dcd5',rock:'#9c99b4',insect:'#cc8de6',plant:'#62c786',branch:'#c08365',leaf:'#a7d66a',wall:'#617f9a',waypoint:'#ffcc69'};
+function options(id, items) {
+  $(id).replaceChildren(...items.map(item => new Option(item, item)));
+}
+options('scene', scenes);
+options('kind', Object.keys(colors));
+options('pattern', ['still','linear','circle','wander','periodic']);
+
+let state = null;
+let queue = Promise.resolve();
+let running = false;
+let loading = false;
+let advancing = false;
+let timer;
+let trialKey = '';
+let objectKey = '';
+let mapWaypoint = null;
+const sceneKey = () => [$('scene').value, $('difficulty').value, $('seed').value].join('|');
+const complete = () => ['Arrived','Followed','Failed'].includes(state?.status);
+const nameOf = object => object.kind + ' ' + (object.id+1);
+
+function displayStatus(text, tone=text) {
+  if ($('status').textContent !== text) $('status').textContent = text;
+  $('status').dataset.state = tone;
+}
+
+function refreshControls() {
+  const unavailable = !state || loading || advancing;
+  const pending = !!state && !loading && sceneKey() !== trialKey;
+  $('reset').classList.toggle('pending', pending);
+  $('reset').textContent = pending ? 'Load trial' : 'Load / reset';
+  $('reset').disabled = loading || advancing;
+  $('view').disabled = loading;
+  for (const id of ['scene','difficulty','seed']) $(id).disabled = loading;
+  $('go').disabled = $('step').disabled = unavailable || running || complete() || pending;
+  $('goText').textContent = state?.status === 'Paused' ? 'Resume' : 'Go';
+  $('pause').disabled = unavailable || !running;
+  $('cancel').disabled = unavailable || complete() || (!running && state.status !== 'Paused');
+  for (const id of ['select','dest','disturb','condition','planner','add','edit','remove','waypoint']) {
+    $(id).disabled = unavailable || complete();
+  }
+  $('notice').textContent = pending ? 'Choose Load trial to apply your settings.' :
+    complete() ? 'Trial complete. Load / reset starts a fresh trial.' : '';
+}
+
+function stop() {
+  running = false;
+  clearTimeout(timer);
+}
+function command(action, args={}) {
+  const request = async () => {
+    if (action !== 'reset' && !state) return false;
+    const camera = $('view').value;
+    const response = await fetch('/navigation', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action, session:state?.session, camera, render:camera==='Third person', ...args})
+    });
+    if (!response.ok) throw Error(await response.text() || 'The simulator did not respond.');
+    state = await response.json();
+    $('error').textContent = '';
+    if (action === 'reset') {
+      objectKey = '';
+      mapWaypoint = null;
+      $('wind').value = state.wind;
+    }
+    if (action === 'waypoint') mapWaypoint = state.target;
+    if (complete()) stop();
+    draw(camera, action);
+    return true;
+  };
+  queue = queue.then(request).catch(error => {
+    stop();
+    if (action === 'reset') state = null;
+    $('error').textContent = error.message === 'Failed to fetch' ?
+      'Connection lost. Open Start-NEUROFLY.cmd and choose Load / reset.' : error.message;
+    displayStatus('Command failed','Error');
+    refreshControls();
+    return false;
+  });
+  return queue;
+}
+
+async function loop() {
+  if (!running) return;
+  const ok = await command('step');
+  if (ok && running && state.status === 'Running') timer = setTimeout(loop, 12);
+}
+$('reset').onclick = async () => {
+  if (!$('seed').reportValidity()) return;
+  stop();
+  loading = true;
+  displayStatus('Loading…','Loading');
+  $('error').textContent = '';
+  $('camera').hidden = $('eyes').hidden = true;
+  $('loading').hidden = false;
+  refreshControls();
+  const ok = await command('reset', {scene:$('scene').value, seed:+$('seed').value, difficulty:+$('difficulty').value});
+  loading = false;
+  $('loading').hidden = true;
+  if (ok) trialKey = sceneKey();
+  else {
+    $('clock').textContent = '— s';
+    for (const id of ['stats','legend','neuronCount','debug','dest','object']) $(id).replaceChildren();
+    for (const id of ['map','signals']) {
+      const ctx = $(id).getContext('2d');
+      ctx.resetTransform();
+      ctx.clearRect(0,0,$(id).width,$(id).height);
+    }
+  }
+  refreshControls();
+};
+for (const id of ['scene','difficulty','seed']) $(id).oninput = refreshControls;
+async function startTrial() {
+  if (+$('dest').value !== state.target && !await command('select',{id:+$('dest').value})) return false;
+  if (!running && !advancing) return false;
+  return command('go');
+}
+$('go').onclick = async () => {
+  if (running || !state) return;
+  running = true;
+  refreshControls();
+  if (await startTrial()) loop();
+};
+for (const id of ['pause','cancel']) $(id).onclick = () => {
+  stop();
+  command(id);
+};
+$('step').onclick = async () => {
+  advancing = true;
+  refreshControls();
+  if (await startTrial() && await command('step') && !complete()) await command('pause');
+  advancing = false;
+  refreshControls();
+};
+$('planner').onchange = () => command('planner',{enabled:$('planner').checked});
+$('condition').onchange = () => command('condition',{condition:$('condition').value});
+$('disturb').onclick = () => {
+  if ($('wind').reportValidity()) command('wind',{wind:+$('wind').value});
+};
+$('select').onclick = () => command('select',{id:+$('dest').value});
+$('view').onchange = () => {
+  if (state) command('view');
+};
+if (!document.fullscreenEnabled) $('expand').hidden = true;
+$('expand').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await $('cameraPane').requestFullscreen();
+  } catch {
+    $('error').textContent = 'Fullscreen is unavailable in this browser.';
+  }
+};
+document.addEventListener('fullscreenchange', () => {
+  $('expand').setAttribute('aria-label', document.fullscreenElement ? 'Leave fullscreen' : 'Expand simulation');
+});
+window.addEventListener('keydown', event => {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+      event.target.matches('input,select,textarea,summary,button,a')) return;
+  const shortcut = {' ':running?'pause':'go',n:'step',f:'expand'}[event.key.toLowerCase()];
+  if (shortcut && !$(shortcut).hidden) {
+    event.preventDefault();
+    $(shortcut).click();
+  }
+});
+window.addEventListener('pagehide', event => {
+  stop();
+  if (state?.session && !event.persisted) {
+    const data = JSON.stringify({action:'close',session:state.session});
+    navigator.sendBeacon('/navigation', new Blob([data],{type:'application/json'}));
+  }
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted && state?.status === 'Running') command('pause');
+});
+
+function editFields() {
+  const object = state?.objects.find(o => o.id === +$('object').value);
+  if (!object) return;
+  for (const field of ['kind','x','y','speed','size','angle','pattern']) $(field).value = object[field];
+  $('solid').checked = object.solid;
+}
+$('object').onchange = editFields;
+for (const action of ['add','edit','remove']) $(action).onclick = async () => {
+  const fields = {id:+$('object').value};
+  if (action !== 'remove') {
+    for (const key of ['x','y','angle','speed','size']) {
+      if (!$(key).reportValidity()) return;
+      fields[key] = +$(key).value;
+    }
+    fields.kind = $('kind').value;
+    fields.pattern = $('pattern').value;
+    fields.solid = $('solid').checked;
+  }
+  const previous = new Set(state.objects.map(o => o.id));
+  if (!await command(action, fields)) return;
+  if (action === 'add') {
+    const added = state.objects.find(o => !previous.has(o.id));
+    if (added) $('object').value = added.id;
+  }
+  if (fields.id === mapWaypoint && action !== 'add') mapWaypoint = null;
+  editFields();
+};
+function setWaypoint(x,y) {
+  if (x < -.92 || x > 2.92 || y < -1.32 || y > 1.32) {
+    $('error').textContent = 'Choose a point inside the arena, away from the boundary.';
+    return;
+  }
+  if (mapWaypoint !== null && mapWaypoint === state.target) {
+    command('edit',{id:mapWaypoint,kind:'waypoint',x,y,solid:false}).then(() => {
+      if (+$('object').value === mapWaypoint) editFields();
+    });
+  } else command('waypoint',{x,y});
+}
+$('waypoint').onclick = () => {
+  if ($('x').reportValidity() && $('y').reportValidity()) setWaypoint(+$('x').value, +$('y').value);
+};
+
+const px = x => (x+1)*150;
+const py = y => (1.4-y)*150;
+function mapPoint(event) {
+  const box = $('map').getBoundingClientRect();
+  return [(event.clientX-box.left)/box.width*4-1, 1.4-(event.clientY-box.top)/box.height*2.8];
+}
+$('map').onpointermove = event => {
+  $('coordinates').textContent = mapPoint(event).map(v=>v.toFixed(2)).join(', ') + ' cm';
+};
+$('map').onpointerleave = () => { $('coordinates').textContent = '4 × 2.8 cm'; };
+$('map').onclick = event => {
+  if ($('select').disabled) return;
+  const [x,y] = mapPoint(event);
+  const object = state.objects.find(o => {
+    const dx = x-o.xy[0], dy = y-o.xy[1];
+    if (!['wall','branch'].includes(o.kind)) return Math.hypot(dx,dy) < .13*o.size;
+    const angle = o.angle*Math.PI/180;
+    return Math.abs(dx*Math.cos(angle)+dy*Math.sin(angle)) < .23*o.size &&
+      Math.abs(-dx*Math.sin(angle)+dy*Math.cos(angle)) < .055*o.size;
+  });
+  if (object) command('select',{id:object.id});
+  else setWaypoint(x,y);
+};
+function drawMap(mode) {
+  const ctx = $('map').getContext('2d');
+  const s = state;
+  ctx.setTransform(2,0,0,2,0,0);
+  ctx.fillStyle = '#0b151f';
+  ctx.fillRect(0,0,600,420);
+  ctx.lineWidth = 1;
+  for (let i=0; i<=600; i+=30) {
+    ctx.strokeStyle = i%150 ? '#192837' : '#23394a';
+    ctx.beginPath();
+    ctx.moveTo(i,0);
+    ctx.lineTo(i,420);
+    ctx.moveTo(0,i);
+    ctx.lineTo(600,i);
+    ctx.stroke();
+  }
+  if (['Visual field','Object detection','Motion detection'].includes(mode)) {
+    const [x,y,yaw] = s.eye_pose;
+    s.rays.forEach((distance,i) => {
+      const angle = yaw + (i<26 ? i*6 : (i-26)*6-150)*Math.PI/180;
+      const offset = i<26 ? .025 : -.025;
+      const startX = x+.06*Math.cos(yaw)-offset*Math.sin(yaw);
+      const startY = y+.06*Math.sin(yaw)+offset*Math.cos(yaw);
+      ctx.strokeStyle = s.hits[i]>=0 ? '#448b88' : '#284052';
+      if (mode==='Motion detection') {
+        ctx.strokeStyle = s.flow[i]>.015 ? '#ffae66' : s.flow[i]<-.015 ? '#71c4ff' : '#2f454f';
+      }
+      ctx.beginPath();
+      ctx.moveTo(px(startX),py(startY));
+      ctx.lineTo(px(startX+distance*Math.cos(angle)),py(startY+distance*Math.sin(angle)));
+      ctx.stroke();
+    });
+  }
+  function path(points, color, width, dashed=false) {
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.setLineDash(dashed ? [5,4] : []);
+    ctx.beginPath();
+    points.forEach(([x,y],i) => i ? ctx.lineTo(px(x),py(y)) : ctx.moveTo(px(x),py(y)));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  path(s.global_route,'#84baff',2.2);
+  path(s.path,'#60e7ce',3);
+  path(s.plan,'#ffbd73',2.5,true);
+  ctx.font = '500 15px "Segoe UI", sans-serif';
+  for (const o of s.objects) {
+    const x = px(o.xy[0]), y = py(o.xy[1]);
+    const wall = ['wall','branch'].includes(o.kind);
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(-o.angle*Math.PI/180);
+    ctx.fillStyle=colors[o.kind];
+    if (wall) {
+      ctx.fillRect(-34.5*o.size,-6.75*o.size,69*o.size,13.5*o.size);
+    } else {
+      ctx.beginPath();
+      ctx.arc(0,0,15*o.size,0,2*Math.PI);
+      ctx.fill();
+      ctx.strokeStyle='#ffffff4d';
+      ctx.lineWidth=1.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+    const selected = o.id===s.target;
+    if (selected) {
+      ctx.strokeStyle='#ffcb83';
+      ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.arc(x,y,22*o.size,0,2*Math.PI);
+      ctx.stroke();
+    }
+    if (wall && !selected) continue;
+    const label = nameOf(o);
+    const left = Math.max(5, Math.min(x+16,595-ctx.measureText(label).width));
+    const top = Math.max(17,y-16);
+    ctx.strokeStyle='#0b151f';
+    ctx.lineWidth=4;
+    ctx.strokeText(label,left,top);
+    ctx.fillStyle=selected ? '#ffcf8e' : '#deebf3';
+    ctx.fillText(label,left,top);
+  }
+  ctx.save();
+  ctx.translate(px(s.xy[0]),py(s.xy[1]));
+  ctx.rotate(-s.yaw);
+  ctx.fillStyle='#60e7ce26';
+  ctx.beginPath();
+  ctx.arc(0,0,19,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle='#72ffe0';
+  ctx.beginPath();
+  ctx.moveTo(14,0);
+  ctx.lineTo(-10,-9);
+  ctx.lineTo(-6,0);
+  ctx.lineTo(-10,9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+function drawView(mode) {
+  const camera = $('camera');
+  const canvas = $('eyes');
+  camera.hidden = !state.frame;
+  canvas.hidden = !!state.frame;
+  if (state.frame) {
+    camera.src = state.frame;
+    camera.alt = 'MuJoCo · '+mode;
+    camera.classList.toggle('stereo',mode!=='Third person');
+    $('legend').textContent = mode==='Third person' ?
+      'MuJoCo physics · The graph controls turn and pace. The Flybody expert drives the legs.' :
+      'Flybody head cameras · 80 × 80 pixels per eye';
+    return;
+  }
+  const ctx = canvas.getContext('2d');
+  const left = Array.from({length:26},(_,i)=>25-i);
+  const right = Array.from({length:26},(_,i)=>51-i);
+  const indices = mode==='Left eye' ? left : mode==='Right eye' ? right : left.concat(right);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const width=canvas.width/indices.length;
+  indices.forEach((i,j) => {
+    const object = state.objects.find(o=>o.id===state.hits[i]);
+    const height = 12+260*(1-state.rays[i]/3);
+    ctx.fillStyle = object ? colors[object.kind] : state.hits[i]>=0 ? '#819ab2' : '#243539';
+    if (mode==='Motion detection') {
+      ctx.fillStyle = state.flow[i]>.015 ? '#ff9b68' : state.flow[i]<-.015 ? '#71c4ff' : '#455960';
+    }
+    ctx.fillRect(width*j,280-height,width-2,height);
+  });
+  ctx.fillStyle='#acc0d2';
+  ctx.font='24px "Segoe UI", sans-serif';
+  ctx.textAlign='center';
+  if (indices.length===52) {
+    ctx.fillText('Left eye',325,311);
+    ctx.fillText('Right eye',975,311);
+  } else ctx.fillText(mode,650,311);
+  $('legend').textContent = mode==='Motion detection' ?
+    'Range change by bearing. Orange approaches and blue recedes.' :
+    'Range rays by bearing. Height indicates proximity and color identifies the surface.';
+}
+function drawSignals() {
+  const canvas = $('signals');
+  const ctx = canvas.getContext('2d');
+  const values = state.activity;
+  const width = canvas.width/values.length;
+  $('neuronCount').textContent = values.length+' nodes';
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#354859';
+  ctx.fillRect(0,53,canvas.width,2);
+  values.forEach((v,i) => {
+    ctx.fillStyle = v>=0 ? '#60e7ce' : '#ffbd73';
+    ctx.fillRect(i*width,54,width-1,-50*v);
+  });
+  const series = samples => samples.map(x=>x.toFixed(3)).join(' ');
+  $('debug').textContent = [
+    'Detected surface IDs  '+[...new Set(state.hits.filter(i=>i>=0))].join(', '),
+    'Eye features  '+series(state.features),
+    'Graph input  '+series(state.steering_input),
+    'Turn / pace  '+series(state.commands),
+    'Facet motion  '+series(state.motion),
+    'Spatial contrast  '+series(state.contrast),
+    'Node activity in graph order  '+series(values)
+  ].join('\n\n');
+}
+function draw(camera,action) {
+  const s = state;
+  displayStatus(s.status);
+  $('clock').textContent = s.time.toFixed(3)+' s';
+  $('condition').value = s.condition;
+  $('planner').checked = s.planner;
+  const objectNames = s.objects.map(nameOf).join('|');
+  if (objectNames!==objectKey) {
+    objectKey=objectNames;
+    const old = $('object').value;
+    for (const id of ['dest','object']) {
+      $(id).replaceChildren(...s.objects.map(o=>new Option(nameOf(o),o.id)));
+    }
+    if (s.objects.some(o=>String(o.id)===old)) $('object').value=old;
+    editFields();
+    $('dest').value=s.target;
+  }
+  if (['select','waypoint','reset'].includes(action)) $('dest').value = s.target;
+  const metrics = {
+    'Target range':s.distance.toFixed(2)+' cm', 'Travel':s.travel.toFixed(2)+' cm',
+    'Speed':s.speed.toFixed(2)+' cm/s', 'Heading':Math.round(s.yaw*180/Math.PI)+'°',
+    'Replans':s.replans, 'Contacts':s.collisions,
+    'Turn command':s.commands[0].toFixed(2), 'Pace command':s.commands[1].toFixed(2)
+  };
+  if (s.scene==='Follow insect') {
+    metrics['Following range']='0.24–0.50 cm';
+    metrics['Longest follow']=s.follow_dwell_s.toFixed(3)+' / 0.40 s';
+    metrics['Reacquisitions']=s.reacquisitions;
+    if (s.contact_s!==undefined) metrics['Time in contact']=s.contact_s.toFixed(3)+' s';
+  }
+  if (s.scene==='Cell maze') {
+    metrics['Exit threshold']='0.17 cm';
+    metrics['Obstacle map']=s.planner ? 'Observed surfaces' : 'Local only';
+  }
+  $('stats').replaceChildren(...Object.entries(metrics).map(([label,value])=>{
+    const cell=document.createElement('span');
+    const measure=document.createElement('b');
+    if (String(value).length>10) cell.className='extended';
+    measure.textContent=value;
+    cell.append(label,measure);
+    return cell;
+  }));
+  drawMap(camera);
+  drawView(camera);
+  drawSignals();
+  refreshControls();
+}
+fetch('/navigation-study').then(response=>response.json()).then(study=>{
+  $('study').textContent = study.summary ?
+    Object.entries(study.summary).map(([key,value]) =>
+      key+'  '+value.successes+'/'+value.n+' arrived, '+value.collision_events+' contact events').join('\n') :
+    'No completed comparison yet.';
+}).catch(()=>{ $('study').textContent='Saved comparisons are unavailable.'; });
+$('reset').click();
+</script>
+</body>
+</html>

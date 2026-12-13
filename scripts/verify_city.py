@@ -31,6 +31,10 @@ window.addEventListener("load",async()=>{
   ui("wind").value=4;ui("wind").oninput();
   ui("target").value="LWing";ui("apply").click();step(30);
   if(faults.LWing!==1 || !route.length)throw Error("wing fault or telemetry");
+  const wing=ASSETS.anatomy.findIndex(part=>part.name==="LWing");
+  if(parts[wing].material===normalSurfaces[wing])throw Error("wing highlight");
+  pose();
+  if(parts.some(part=>!part.position.toArray().every(Number.isFinite)))throw Error("flight pose");
   let exported;
   const create=URL.createObjectURL, linkClick=HTMLAnchorElement.prototype.click;
   URL.createObjectURL=blob=>{exported=blob;return create.call(URL,blob)};
@@ -47,6 +51,34 @@ window.addEventListener("load",async()=>{
   pose();view(1/60);renderer.render(scene,camera);
   if(!renderer.info.render.triangles)throw Error("empty scene");
   ui("reset").click();if(state.distance!==0 || state.phase!==0 || Object.keys(faults).length)throw Error("reset");
+  if(parts[wing].material!==normalSurfaces[wing])throw Error("wing reset");
+  keys.add("s");for(let i=0;i<240;i++)move(1/240);keys.clear();
+  if(Math.abs(+ui("pace").value-10)>.05)throw Error("throttle at high refresh rate");
+  const firstX=streetLife.vehicleBounds(0)[0][0];
+  if(streetLife.vehicleBounds(1)[0][0]===firstX)throw Error("stationary traffic");
+  const car=streetLife.vehicleBounds(0).find(c=>Math.abs(c[0])<50 && Math.abs(c[1])<8);
+  const collisionTest={...state,x:car[0],y:car[1]};
+  integrate(collisionTest,{},1/60,70,0,0,0,0);
+  if(!collisionTest.contact||collisionTest.collisions!==1)throw Error("traffic collision");
+  ui("weather").value="Rain";ui("weather").onchange();
+  if(!rain.visible)throw Error("rain");
+  for(let i=0;i<sites.length;i++){
+   ui("reset").click();
+   ui("site").value=i;ui("site").onchange();
+   ui("food").value=i;ui("food").onchange();
+   ui("pilot").click();step(320);
+   if(!events.some(e=>e.type==="waypoint_arrived")||piloting||state.collisions)throw Error("food route "+i);
+  }
+  ui("reset").click();
+  ui("food").value=0;ui("food").onchange();ui("pilot").click();step(10);ui("cancelTrip").click();
+  if(waypoint||piloting||state.v>0)throw Error("route cancellation");
+  ui("pause").click();
+  if(!state.paused)throw Error("pause");
+  ui("pause").click();
+  if(state.paused)throw Error("resume");
+  ui("quality").value="balanced";ui("quality").onchange();
+  pose();view(1/60);renderFrame();
+  if(renderer.getContext().getError()!==0)throw Error("WebGL render error");
   document.body.dataset.result="passed";
  }catch(e){document.body.dataset.result=String(e)}
 });
