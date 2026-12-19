@@ -18,4 +18,12 @@ def export():
 
 
 if __name__ == "__main__":
+    import argparse
+    import webbrowser
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rescue", action="store_true", help="Open the offline valley drill after export")
+    args = parser.parse_args()
     export()
+    if args.rescue:
+        webbrowser.open((ROOT/"results/index.html").as_uri()+"#rescue")

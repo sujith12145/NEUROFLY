@@ -2,32 +2,36 @@ const streetLife=createStreetLife();
 const faultSurfaces=new Map();
 const targets={LF:"Left front leg",LM:"Left middle leg",LH:"Left hind leg",RF:"Right front leg",RM:"Right middle leg",RH:"Right hind leg",LWing:"Left wing",RWing:"Right wing",grip:"Ground adhesion",steer:"Steering response"};
 const clamp=T.MathUtils.clamp,mix=T.MathUtils.lerp;
-const initial={mode:"walk",paused:false,x:sites[0].x,y:sites[0].y,z:0,v:0,vz:0,heading:0,
+const initial={mode:"walk",paused:false,x:sites[0].x,y:sites[0].y,z:0,v:0,vx:0,vy:0,vz:0,heading:0,
   phase:0,distance:0,desiredHeight:4,air:0,run:0,bank:0,contact:false,collisions:0};
 const state={...initial},keys=new Set(),faults={},expiry={},events=[],route=[];
 const canvas=renderer.domElement;
 let elapsed=0,nextSample=0,orbit=0,tilt=0,zoom=1,drag=null,last=performance.now(),uiTime=0;
 let cameraReady=false;
-function logEvent(type,details){events.push({time_s:elapsed,type,...details})}
+const rescue=createRescueInterface();
+function logEvent(type,details){
+  if(rescue.enabled)rescue.log(type,details);
+  else events.push({time_s:elapsed,type,...details});
+}
 /*MAP*/
 for(const [key,label] of Object.entries(targets))ui("target").add(new Option(label,key));
 for(const [i,site] of sites.entries())ui("site").add(new Option(site.name,i));
 ui("site").onchange=()=>{
   const site=sites[Number(ui("site").value)];
-  Object.assign(state,{x:site.x,y:site.y,z:0,v:0,vz:0,air:0,run:0,bank:0,phase:0,heading:0,contact:false});
+  Object.assign(state,{x:site.x,y:site.y,z:citySurfaceAt(site.x,site.y,0),v:0,vx:0,vy:0,vz:0,air:0,run:0,bank:0,phase:0,heading:0,contact:false});
   clearTrip();setMode("walk");cameraReady=false;logEvent("relocate",{location:site.name});
   ui("drawer").close();instruments();
 };
 ui("wind").oninput=()=>{
-  ui("windValue").value=ui("wind").value+" mm/s";
-  logEvent("crosswind",{mm_s:+ui("wind").value});
+  ui("windValue").value=ui("wind").value+(rescue.enabled?" u/s":" mm/s");
+  logEvent("crosswind",rescue.enabled?{u_s:+ui("wind").value}:{mm_s:+ui("wind").value});
 };
 ui("height").oninput=()=>{
   state.desiredHeight=+ui("height").value;
   ui("heightValue").value=state.desiredHeight.toFixed(1)+" mm";
 };
 ui("log").onclick=()=>{
-  const data={model:"City kinematic demo",units:"mm",time_s:elapsed,events,route,
+  const data={model:"City dynamics demo",units:"mm",time_s:elapsed,events,route,
     lighting:ui("light").value,weather:ui("weather").value,collisions:state.collisions};
   download(new Blob([JSON.stringify(data)],{type:"application/json"}),"neurofly-route.json");
 };
@@ -42,13 +46,14 @@ ui("modes").onclick=e=>{
   const button=e.target.closest("[data-mode]");
   if(button)setMode(button.dataset.mode);
 };
+function faultClock(){return rescue.enabled?rescue.flightTime():elapsed}
 function showFaults(){
   const active=Object.entries(faults);
   ui("faultCount").hidden=!active.length;
   ui("faultCount").textContent=active.length;
   ui("faultList").classList.toggle("active",active.length>0);
   ui("faultList").textContent=active.map(([k,v])=>{
-    const remaining=Number.isFinite(expiry[k])?" · "+Math.max(0,expiry[k]-elapsed).toFixed(1)+" s":"";
+    const remaining=Number.isFinite(expiry[k])?" · "+Math.max(0,expiry[k]-faultClock()).toFixed(1)+" s":"";
     return targets[k]+" "+Math.round(v*100)+"%"+remaining;
   }).join(" / ")||"No active faults";
 }
@@ -73,7 +78,7 @@ function updateFaultTints(){
 ui("apply").onclick=()=>{
   const k=ui("target").value,seconds=+ui("duration").value;
   faults[k]=+ui("severity").value/100;
-  expiry[k]=seconds?elapsed+seconds:Infinity;
+  expiry[k]=seconds?faultClock()+seconds:Infinity;
   if(!faults[k])delete faults[k];
   logEvent("fault",{target:k,impairment:faults[k]||0,duration_s:seconds});
   ui("comparisonResult").textContent="";showFaults();updateFaultTints();
@@ -102,6 +107,7 @@ function recenter(){
 }
 ui("recenter").onclick=recenter;
 ui("reset").onclick=()=>{
+  if(rescue.enabled){rescue.reset();return}
   Object.assign(state,initial);clearTrip();keys.clear();setMode("walk");setPaused(false);
   ui("clear").click();
   for(const id of ["pace","wind","height"]){
@@ -113,6 +119,7 @@ ui("reset").onclick=()=>{
 addEventListener("keydown",e=>{
   if(e.target.matches("input,select")||e.ctrlKey||e.metaKey||e.altKey||ui("drawer").open)return;
   const k=e.key.toLowerCase();
+  if(rescue.enabled&&k!==" ")return;
   if(!["a","d","w","s","q","e"," ","1","2","3"].includes(k))return;
   if(k===" "&&e.target.matches("button:focus-visible"))return;
   e.preventDefault();keys.add(k);
@@ -145,17 +152,16 @@ ui("zoom").oninput=()=>{
 canvas.onwheel=e=>{
   e.preventDefault();ui("zoom").value=100*clamp(zoom*Math.exp(e.deltaY*.001),.65,3);ui("zoom").oninput();
 };
-function inside(o,x,y){return Math.abs(o[0]-x)<o[2]+.6&&Math.abs(o[1]-y)<o[3]+.6}
+/*DYNAMICS*/
 function surfaceAt(x,y,z){
-  let floor=Math.abs(x)<100&&14<Math.abs(y)&&Math.abs(y)<20?.36:0;
-  for(const o of obstacles)if(inside(o,x,y)&&z>=o[4]-.04)floor=Math.max(floor,o[4]);
-  return floor;
+  return rescue.enabled?rescue.floor(x,y):citySurfaceAt(x,y,z,elapsed);
 }
 function move(dt){
   elapsed+=dt;
   for(const key of Object.keys(faults)){
-    if(expiry[key]<=elapsed){delete faults[key];logEvent("expired",{target:key});showFaults();updateFaultTints()}
+    if(expiry[key]<=faultClock()){delete faults[key];logEvent("expired",{target:key});showFaults();updateFaultTints()}
   }
+  if(rescue.enabled){rescue.move(dt);return}
   let throttle=+ui("pace").value;
   if(keys.has("w")||keys.has("s")){
     throttle=clamp(throttle+(+keys.has("w")-+keys.has("s"))*60*dt,0,100);
@@ -189,42 +195,6 @@ function move(dt){
     route.push({time_s:elapsed,x:state.x,y:state.y,z:state.z,heading:state.heading,mode:state.mode,speed:travelled/dt});
     nextSample=elapsed+.1;
   }
-}
-function integrate(subject,damage,dt,throttle,wind,turn,climb,time){
-  const flying=subject.mode==="fly",ability=k=>1-(damage[k]||0);
-  const left=(ability("LF")+ability("LM")+ability("LH"))/3;
-  const right=(ability("RF")+ability("RM")+ability("RH"))/3;
-  const wl=ability("LWing"),wr=ability("RWing"),lift=(wl+wr)/2;
-  const target=flying?18*lift:ASSETS[subject.mode].speed*(left+right)/2*ability("grip");
-  subject.v=mix(subject.v,target*throttle/100,1-Math.exp(-4*dt));
-  const steering=turn*2.4*ability("steer");
-  subject.heading+=(steering+(flying?(wr-wl)*1.4:(right-left)*.9)*throttle/100)*dt;
-  subject.bank=mix(subject.bank,flying?-.22*steering:0,1-Math.exp(-7*dt));
-  subject.desiredHeight=clamp(subject.desiredHeight+climb*dt*8,.2,75);
-  const floor=surfaceAt(subject.x,subject.y,subject.z);
-  const altitude=flying?Math.max(floor,subject.desiredHeight*lift**2):floor;
-  subject.vz+=((altitude-subject.z)*10-5*subject.vz)*dt;
-  subject.z=Math.max(floor,subject.z+dt*subject.vz);
-  if(subject.z===floor&&subject.vz<0)subject.vz=0;
-  subject.air=mix(subject.air,flying||subject.z-floor>.24?1:0,1-Math.exp(-7*dt));
-  subject.run=mix(subject.run,subject.mode==="run"?1:0,1-Math.exp(-9*dt));
-  const dx=subject.v*Math.cos(subject.heading)*dt;
-  const dy=(subject.v*Math.sin(subject.heading)+wind*subject.air)*dt;
-  const x=clamp(subject.x+dx,-world.halfX,world.halfX),y=clamp(subject.y+dy,-world.halfY,world.halfY);
-  const blocks=o=>subject.z<o[4]-.04&&inside(o,x,y);
-  const contact=obstacles.some(blocks)||streetLife.vehicleBounds(time).some(blocks)||
-    (Math.abs(x)===world.halfX&&x*dx>0)||(Math.abs(y)===world.halfY&&y*dy>0);
-  if(contact&&!subject.contact)subject.collisions++;
-  subject.contact=contact;
-  let travelled=0;
-  if(contact)subject.v=0;
-  else{
-    travelled=Math.hypot(x-subject.x,y-subject.y);
-    subject.distance+=travelled;subject.x=x;subject.y=y;
-  }
-  if(flying||subject.air>.25)subject.phase+=dt*11*(.5+.5*throttle/100);
-  else subject.phase+=travelled*ASSETS[subject.mode].hz/ASSETS[subject.mode].speed;
-  return travelled;
 }
 function compareCourse(){
   const duration=10,hz=60,throttle=+ui("pace").value,wind=+ui("wind").value;
@@ -263,6 +233,7 @@ function samplePose(object,clip,index,phase){
 }
 function pose(){
   const phase=state.phase%1;
+  const legTuck=rescue.enabled?rescue.legTuck():state.air;
   parts.forEach((part,index)=>{
     const name=ASSETS.anatomy[index].name,limb=name.slice(0,2);
     samplePose(part,ASSETS.walk,index,phase);
@@ -271,15 +242,15 @@ function pose(){
       part.position.lerp(gaitBlend.position,state.run);
       part.quaternion.slerp(gaitBlend.quaternion,state.run);
     }
-    const stiffness=Math.max(faults[limb]||0,state.air*.96);
+    const stiffness=Math.max(faults[limb]||0,legTuck*.96);
     if(stiffness>.001&&targets[limb]){
       const neutral=ASSETS.walk.frames[0][index];
       part.position.lerp(nextPosition.fromArray(neutral),stiffness);
       part.quaternion.slerp(nextRotation.fromArray(neutral,3),stiffness);
-      if(state.air>.001){
+      if(legTuck>.001){
         const {pivot,angle,side}=foldedLegs.get(limb);
-        spread.setFromAxisAngle(axisZ,-side*angle*state.air);
-        rot.setFromAxisAngle(axisX,side*.32*state.air).multiply(spread);
+        spread.setFromAxisAngle(axisZ,-side*angle*legTuck);
+        rot.setFromAxisAngle(axisX,side*.32*legTuck).multiply(spread);
         part.position.sub(pivot).applyQuaternion(rot).add(pivot);
         part.quaternion.premultiply(rot);
       }
@@ -301,24 +272,25 @@ const focus=new T.Vector3(),destination=new T.Vector3(),offset=new T.Vector3();
 function view(dt){
   const mode=ui("cam").value;
   const autoOrbit=mode==="orbit"?elapsed*.6:0;
-  const angle=mode==="chase"?Math.PI*1.06:mode==="side"?-Math.PI*.5:-1.03;
+  const angle=mode==="chase"?(rescue.enabled?mix(-1.1,-2.78,state.air):Math.PI*1.06):mode==="side"?-Math.PI*.5:-1.03;
   const theta=state.heading+orbit+angle+autoOrbit;
-  const elevation=clamp((mode==="top"?1.53:mode==="chase"?.38:.235)+tilt,.025,1.55);
+  const elevation=clamp((mode==="top"?1.53:mode==="chase"?(rescue.enabled?.105+.19*state.air:.38):.235)+tilt,.025,1.55);
   const aspect=Math.max(1,.98/camera.aspect);
-  const range=(mode==="top"?11:mode==="chase"?6.5:5.65)*zoom*aspect*(1+.15*state.air);
+  const range=(mode==="top"?(rescue.enabled?24:11):mode==="chase"?(rescue.enabled?6.85:6.5):5.65)*zoom*aspect*(1+.15*state.air);
   const radius=range*Math.cos(elevation);
   destination.set(Math.cos(theta)*radius,Math.sin(theta)*radius,range*Math.sin(elevation));
   offset.lerp(destination,cameraReady?1-Math.exp(-9*dt):1);
   cameraReady=true;
   focus.set(state.x-.26*Math.cos(state.heading),state.y-.26*Math.sin(state.heading),state.z+.86);
   camera.position.copy(focus).add(offset);
-  camera.position.z=Math.max(.25,camera.position.z);
+  camera.position.z=Math.max(rescue.enabled?rescue.floor(camera.position.x,camera.position.y)+.45:.25,camera.position.z);
   camera.lookAt(focus);
   const raise=innerWidth>=950&&innerHeight<=760?.045:.074;
   camera.setViewOffset(innerWidth,innerHeight,0,document.body.classList.contains("clean")?0:innerHeight*raise,innerWidth,innerHeight);
   sun.position.copy(focus).add(nextPosition.set(12,-16,22));sun.target.position.copy(focus);
 }
 function instruments(){
+  if(rescue.enabled){rescue.instruments();return}
   const nearest=sites.reduce((best,s)=>Math.hypot(s.x-state.x,s.y-state.y)<Math.hypot(best.x-state.x,best.y-state.y)?s:best);
   ui("district").textContent=nearest.name;
   ui("speed").textContent=state.v.toFixed(1);
@@ -333,6 +305,7 @@ function instruments(){
   if(ui("drawer").open&&!ui("world").hidden)drawMap(true);
 }
 initInterface();
+rescue.init();
 function frame(now){
   const dt=clamp((now-last)/1000,0,.2);last=now;
   if(!state.paused&&dt>0){

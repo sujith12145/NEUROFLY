@@ -25,26 +25,36 @@ const ground=new T.Mesh(new T.PlaneGeometry(900,620),pavement);ground.receiveSha
 let seed=6721;function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
 const concrete=mat(0xbeb8a8), trim=mat(0xb2aa96),paint=mat(0xe6cc8a), metal=mat(0x3e5356,{metalness:.6}), glass=mat(0x45636d,{metalness:.65,roughness:.24}), lit=mat(0xc7bfa6,{emissive:0x44321e}),black=mat(0x272c2d),leaf=mat(0x657248),bark=mat(0x625143);
 const cube=new T.BoxGeometry(),ball=new T.IcosahedronGeometry(1,1), batches=new Map(),dummy=new T.Object3D();
-const obstacles=[];
+// Bounds are [x, y, halfWidth, halfDepth, top, optionalBottom] in mm.
+// Walkable steps use the same box dimensions for rendering and foot support.
+const obstacles=[],cityFloors=[];
 function item(g,m,x,y,z,sx,sy,sz,angle=0){
  if(!batches.has(m))batches.set(m,new Map());const list=batches.get(m);if(!list.has(g))list.set(g,[]);
  dummy.position.set(x,y,z);dummy.rotation.set(0,0,angle);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();list.get(g).push(dummy.matrix.clone());
 }
 const box=(m,...args)=>item(cube,m,...args);
+function floorBox(m,x,y,width,depth,height,water=false){
+ box(m,x,y,height/2,width,depth,height);
+ cityFloors.push({x,y,hx:width/2,hy:depth/2,height,water});
+}
 for(let x=-92;x<96;x+=9){box(paint,x,0,.011,3.8,.13,.012)}
 for(const side of [-1,1]){
  const y=side*15;
- box(concrete,0,side*17,.18,200,6,.36);
+ floorBox(concrete,0,side*17,200,6,.36);
  for(let x=-96;x<100;x+=3){box(trim,x,y-.95*side,.19,2.94,.28,.38)}
  for(let x=-92;x<96;x+=14){
   const h=9+rand()*17,w=10+rand()*3,by=side*24;
-  box(brick,x,by,h/2+.35,w,9,h);obstacles.push([x,by,w/2,4.5,h+.35]);
+  box(brick,x,by,h/2+.35,w,9,h);obstacles.push([x,by,w/2+.225,4.725,h+.675]);
   box(trim,x,by,h+.45,w+.45,9.45,.45);
+  // Storefront and projecting awning built in detail.js.
+  obstacles.push([x,side*19.3,4.83,.34,3.87],[x,side*18.42,4.96,.88,3.51,3.10]);
   for(let z=2.4;z<h-.3;z+=3.1){
    for(let j=-1;j<=1;j++){const xx=x+j*w*.29, face=by-side*4.54;box(metal,xx,face,z,2.6,.14,2.1);box(rand()>.65?lit:glass,xx,face-side*.09,z,2.34,.08,1.85);box(trim,xx,face-side*.15,z-1.06,2.9,.35,.14)}
   }
   box(metal,x,side*14.7,3.3,.13,.13,6.6);box(metal,x,side*14.1,6.5,.13,1.25,.13);box(lit,x,side*13.65,6.44,.6,.68,.19);
+  obstacles.push([x,side*14.7,.065,.065,6.6],[x,side*14.05,.30,.74,6.57,6.34]);
   const tx=x+4.7;box(bark,tx,side*17,1.7,.44,.44,3.4);
+  obstacles.push([tx,side*17,.22,.22,3.4],[tx,side*17,1.93,1.82,7.2,2.25]);
   for(let k=0;k<7;k++)item(ball,leaf,tx+(rand()-.5)*1.9,side*17+(rand()-.5)*1.5,3.7+rand()*1.6,1.35,1.48,1.55);
  }
 }

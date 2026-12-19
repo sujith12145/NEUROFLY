@@ -76,6 +76,54 @@ window.addEventListener("load",async()=>{
   if(!state.paused)throw Error("pause");
   ui("pause").click();
   if(state.paused)throw Error("resume");
+  ui("target").value="LF";ui("duration").value=0;ui("apply").click();
+  const saved=JSON.stringify(state),cityTime=elapsed;
+  function openWorkspace(hash){
+    location.hash=hash;
+    window.dispatchEvent(new Event("hashchange"));
+  }
+  openWorkspace("rescue");
+  if(!rescue.enabled||faults.LF||ui("rate").value!=="1")throw Error("rescue entry");
+  ui("map").parentElement.click();
+  if(!ui("drawer").open||ui("routePlan").hidden)throw Error("rescue map");
+  ui("resumeMap").click();
+  ui("launch").click();step(365);instruments();
+  if(rescue.report().result!=="cruise"||state.z<4)throw Error("rescue cruise");
+  pose();view(1/60);renderFrame();
+  if(!scene.getObjectByName("Rescue valley").visible||renderer.getContext().getError()!==0)throw Error("valley render");
+  step(720);instruments();
+  if(rescue.report().result!=="surveyed"||ui("launchText").textContent!=="Return to base")throw Error("outpost touchdown");
+  ui("viewPhoto").click();
+  if(ui("surveyPhoto").hidden||!ui("drawer").open)throw Error("survey camera viewer");
+  ui("close").click();
+  ui("launch").click();step(1200);instruments();
+  URL.createObjectURL=blob=>{exported=blob;return create.call(URL,blob)};
+  HTMLAnchorElement.prototype.click=function(){};
+  try{ui("report").click()}finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=linkClick}
+  const flight=JSON.parse(await exported.text());
+  if(flight.result!=="returned"||!flight.survey||flight.controller.edges!==705||
+     !flight.photo.image.startsWith("data:image/jpeg")||flight.photo.image.length<25000||
+     !flight.trace.some(p=>p.activity>0&&Math.abs(p.turn)>.25)||flight.trace.length<200)
+    throw Error("incomplete rescue log");
+  document.body.dataset.flight=btoa(JSON.stringify({duration:flight.elapsed_s,charge:flight.remaining_energy}));
+  document.body.dataset.camera=flight.photo.image.split(",")[1];
+  ui("reset").click();
+  for(const wing of ["LWing","RWing"]){
+    ui("target").value=wing;ui("severity").value=100;ui("apply").click();
+  }
+  ui("launch").click();step(60);
+  if(rescue.report().reason!=="Insufficient lift")throw Error("damaged takeoff");
+  openWorkspace("city");
+  if(rescue.enabled||!faults.LF||JSON.stringify(state)!==saved||elapsed!==cityTime)throw Error("city restore");
+  openWorkspace("rescue");
+  if(rescue.report().result!=="failed"||!faults.LWing)throw Error("mission restore");
+  ui("reset").click();
+  if(rescue.report().trace.length||rescue.report().photo||Object.keys(faults).length)throw Error("rescue reset");
+  ui("duration").value=2;ui("severity").value=10;ui("apply").click();step(180);
+  if(!faults.RWing)throw Error("flight fault expired before launch");
+  ui("launch").click();step(125);
+  if(faults.RWing)throw Error("timed flight fault did not expire");
+  if(performance.getEntriesByType("resource").some(r=>r.name.startsWith("http")))throw Error("external resource load");
   ui("quality").value="balanced";ui("quality").onchange();
   pose();view(1/60);renderFrame();
   if(renderer.getContext().getError()!==0)throw Error("WebGL render error");
@@ -86,7 +134,7 @@ window.addEventListener("load",async()=>{
 """
 
 
-def verify(chrome, demo_output):
+def verify(chrome, demo_output, camera_output=None):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
         folder=Path(scratch)
         source=(ROOT/"results/index.html").read_text(encoding="utf8")
@@ -100,15 +148,20 @@ def verify(chrome, demo_output):
         if result is None or result[1]!=b"passed":
             raise RuntimeError(result[1].decode() if result else "City controls did not initialize")
         trial=json.loads(base64.b64decode(re.search(rb'data-trial="([^"]+)"',completed.stdout)[1]))
+        flight=json.loads(base64.b64decode(re.search(rb'data-flight="([^"]+)"',completed.stdout)[1]))
+        print("Valley round trip (s), remaining charge:",flight["duration"],flight["charge"])
         if demo_output:
             demo_output.write_text(json.dumps(trial, indent=2),encoding="utf8")
+        if camera_output:
+            camera_output.write_bytes(base64.b64decode(re.search(rb'data-camera="([^"]+)"',completed.stdout)[1]))
         print("Forward distance (mm):",trial["healthy"]["forward_mm"],trial["injured"]["forward_mm"])
-        print("City WebGL and control checks passed")
+        print("City and rescue WebGL and control checks passed")
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("chrome",type=Path)
     parser.add_argument("--demo-output",type=Path)
+    parser.add_argument("--camera-output",type=Path)
     args=parser.parse_args()
-    verify(args.chrome,args.demo_output)
+    verify(args.chrome,args.demo_output,args.camera_output)

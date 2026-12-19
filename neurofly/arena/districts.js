@@ -13,12 +13,14 @@ function solid(material,x,y,width,depth,height){
 }
 function tree(x,y,size){
  solid(bark,x,y,.65,.65,2.7*size);
+ obstacles.push([x,y,1.8*size,1.6*size,5.95*size,1.4*size]);
  for(let i=0;i<4;i++)item(ball,greens[i%3],x+(rand()-.5)*size,y+(rand()-.5)*size,(3+i*.45)*size,1.7*size,1.5*size,1.6*size);
 }
 function tower(x,y,height){
  const w=8+rand()*6,d=8+rand()*4;
  solid(rand()>.45?steelBlue:basalt,x,y,w,d,height);
  box(trim,x,y,height+.2,w+.4,d+.4,.4);
+ obstacles.push([x,y,w/2+.2,d/2+.2,height+.4,height]);
  for(let z=2;z<height-1;z+=3){
   for(const side of [-1,1]){
    box(glass,x,y+side*(d/2+.02),z,w-.8,.09,1.9);
@@ -26,6 +28,7 @@ function tower(x,y,height){
   }
  }
  box(metal,x+1,y,height+1.1,2.5,3,1.8);
+ obstacles.push([x+1,y,1.25,1.5,height+2,height+.2]);
 }
 function generateDistricts(){
  for(let y=-252;y<=252;y+=84){
@@ -37,14 +40,15 @@ function generateDistricts(){
  for(let bx=-336;bx<=336;bx+=96)for(let by=-210;by<=210;by+=84){
   if(Math.abs(bx)<110 && Math.abs(by)<52)continue;
   if(bx<0 && by>0){
-   box(grass,bx,by,.014,62,54,.028);
+   floorBox(grass,bx,by,62,54,.028);
    for(let i=0;i<14;i++)tree(bx+(rand()-.5)*53,by+(rand()-.5)*44,.7+rand());
-   for(const d of [-15,15])box(sandstone,bx,by+d,.04,46,1.4,.08);
+   for(const d of [-15,15])floorBox(sandstone,bx,by+d,46,1.4,.08);
   }else if(bx<0 && by<0){
-   box(pond,bx,by,.024,60,48,.048);
+   floorBox(pond,bx,by,60,48,.048,true);
+   cityFloors.push({x:bx,y:by-18,hx:27,hy:3,height:.28,water:false});
    for(let i=-4;i<=4;i++){
     box(bark,bx+i*6,by-18,.14,5.95,6,.28);
-    box(metal,bx+i*6,by-21,.6,.23,.23,1.2);
+    solid(metal,bx+i*6,by-21,.23,.23,1.2);
    }
    for(const side of [-1,1])solid(sandstone,bx+side*34,by,4,54,1.2);
   }else if(by<0){
@@ -54,6 +58,7 @@ function generateDistricts(){
     for(let k=-3;k<=3;k++)box(metal,x+k,y-2.02,h/2,.09,.1,h*.93);
    }
    solid(metal,bx-23,by,1.4,2,15);box(paint,bx-15,by,14.7,19,.9,.8);
+   obstacles.push([bx-15,by,9.5,.45,15.1,14.3]);
   }else{
    for(const i of [-1,1])for(const j of [-1,1])tower(bx+i*14,by+j*12,12+rand()*35);
   }

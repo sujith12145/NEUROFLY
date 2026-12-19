@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NEUROFLY · City arena</title>
-<style>/*STYLES*/</style>
+<style>/*STYLES*/
+/*RESCUESTYLES*/</style>
 </head>
 <body>
 <main id="viewport" aria-label="Interactive 3D city"></main>
@@ -16,7 +17,8 @@
     </svg>NEUROFLY
   </span>
   <nav aria-label="Workspaces">
-    <span aria-current="page">City<span class="wide"> arena</span></span>
+    <a id="cityLink" href="#city" aria-current="page">City<span class="wide"> arena</span></a>
+    <a id="rescueLink" href="#rescue">Rescue</a>
     <a href="http://127.0.0.1:8765/navigation">Navigation</a>
     <a href="RESEARCH_URL">Research</a>
   </nav>
@@ -29,6 +31,14 @@
   <button class="locationName" data-open="world"><i data-icon="pin"></i><span id="district">Old town</span><i data-icon="down"></i></button>
   <div class="reading"><span id="lamp"></span><span id="simState">Live</span><span class="line"></span><span id="clock">00:00</span><span class="line"></span><span id="conditions">Golden hour</span></div>
 </div>
+<aside id="mission" class="rescueOnly" aria-label="Mission telemetry">
+  <div class="missionTag"><span></span>OFFLINE DRILL</div>
+  <strong id="objective">Reach Hill Outpost</strong>
+  <div id="brief">Cross the flood and bypass the rockfall.</div>
+  <div class="power"><i><b id="chargeBar"></b></i><span id="charge">100%</span></div>
+  <div class="neural"><i data-icon="pulse"></i><span id="neuralText"></span></div>
+  <button id="viewPhoto" data-open="surveyPhoto" data-icon="camera" hidden>Survey image</button>
+</aside>
 <button class="map" data-open="world" aria-label="Open city map" title="City map and destinations">
   <canvas id="map" width="320" height="320"></canvas><span>N</span>
 </button>
@@ -40,9 +50,9 @@
 </div>
 <section class="deck" aria-label="Fly controls">
   <div id="readouts">
-    <span><small>Speed</small><b id="speed">0.0</b> <em>mm/s</em></span>
-    <span><small>Altitude</small><b id="alt">0.0</b> <em>mm</em></span>
-    <span><small>Distance</small><b id="dist">0</b> <em>mm</em></span>
+    <span><small>Speed</small><b id="speed">0.0</b> <em id="speedUnit">mm/s</em></span>
+    <span><small id="altLabel">Altitude</small><b id="alt">0.0</b> <em class="unit">mm</em></span>
+    <span><small id="distLabel">Distance</small><b id="dist">0</b> <em class="unit">mm</em></span>
   </div>
   <div class="transport">
     <div id="modes" role="group" aria-label="Movement">
@@ -50,6 +60,8 @@
       <button data-mode="run" aria-pressed="false"><i data-icon="run"></i>Run</button>
       <button data-mode="fly" aria-pressed="false"><i data-icon="wing"></i>Fly</button>
     </div>
+    <button id="launch" class="accent rescueOnly" data-icon="wing"><span id="launchText">Launch survey</span></button>
+    <button id="report" class="rescueOnly" title="Save flight report" data-icon="download" aria-label="Save flight report">Report</button>
     <div class="playback">
       <button class="icon" id="pause" aria-label="Pause" title="Pause (Space)" data-icon="pause"></button>
       <button class="icon" id="reset" aria-label="Reset" title="Reset" data-icon="reset"></button>
@@ -57,11 +69,13 @@
   </div>
   <div class="pace">
     <label for="pace">Throttle</label><input id="pace" type="range" value="70" min="0" max="100" step="any"><output id="paceValue" for="pace">70%</output>
+    <span class="rescueOnly" id="missionPhase" role="status">Ready</span>
     <select id="rate" aria-label="Simulation speed" title="Simulation speed">
       <option value=".125">⅛×</option><option value=".25" selected>¼×</option><option value=".5">½×</option><option value="1">1×</option><option value="2">2×</option>
     </select>
   </div>
 </section>
+<div class="rescueOnly" id="rescueGuide">Drag to orbit · M for route · Space to pause · Simulated units (u)</div>
 <div id="guide"><kbd>A</kbd><kbd>D</kbd> Steer <kbd>W</kbd><kbd>S</kbd> Throttle <span id="climbGuide" hidden><kbd>Q</kbd><kbd>E</kbd> Height</span> <i data-icon="mouse"></i> Drag to orbit</div>
 <div id="pad"><button data-key="a" aria-label="Steer left" data-icon="left"></button><button data-key="d" aria-label="Steer right" data-icon="right"></button><button data-key="q" aria-label="Descend" data-icon="down"></button><button data-key="e" aria-label="Ascend" data-icon="up"></button></div>
 <button id="routeStatus" hidden title="Stop pilot"></button>
@@ -69,6 +83,21 @@
 <div id="status" role="alert"></div>
 <dialog id="drawer" aria-labelledby="drawerTitle">
   <div class="drawerTop"><h2 id="drawerTitle"></h2><button class="icon" id="close" data-icon="close" aria-label="Close"></button></div>
+  <section id="surveyPhoto" data-title="Outpost camera" hidden>
+    <img id="outpostImage" alt="Rendered downward view during the approach to Hill Outpost">
+    <p id="photoPosition"></p>
+    <p>Simulated camera · Stored on this device for this survey. Download a copy or save the flight report before resetting.</p>
+    <button class="accent" id="exportImage" data-icon="download">Download image</button>
+  </section>
+  <section id="routePlan" data-title="Valley survey" hidden>
+    <canvas id="routeMap" width="660" height="424" aria-label="Map of the survey route"></canvas>
+    <div class="legend"><span>● Base</span><span>● Hill Outpost</span><span>● Rockfall</span></div>
+    <p>Launch from base, fly over floodwater, avoid the landslide and land at the outpost. Select Return to base to bring the survey log back.</p>
+    <p>The dashed route comes from a stored terrain map. The graph controller uses the next heading to steer. The solid line records actual movement.</p>
+    <p id="graphInfo"></p>
+    <p>Offline simulation in model units (u). No real locations, live cameras or emergency messages.</p>
+    <button class="accent" id="resumeMap">Back to valley</button>
+  </section>
   <section id="world" data-title="City map">
     <canvas id="atlas" width="660" height="440" aria-label="Select a district or set a waypoint"></canvas>
     <label for="site">Relocate to district</label><select id="site"></select>
@@ -97,7 +126,8 @@
     <input id="wind" type="range" min="-8" max="8" value="0">
     <label for="height">Flight height <output id="heightValue">4 mm</output></label>
     <input type="range" id="height" min="0.2" max="75" step=".1" value="4">
-    <p>Weather changes the city rendering. Crosswind affects airborne movement.</p>
+    <p class="cityOnly">Weather changes the city rendering. Crosswind affects airborne movement.</p>
+    <p class="rescueOnly">Rain adds gusts, increases drag and reduces available thrust. High winds can prevent touchdown. The pilot controls altitude.</p>
   </section>
   <section id="fault" data-title="Custom faults" hidden>
     <label for="target">Target</label><select id="target"></select>
@@ -110,16 +140,24 @@
     <button id="log" data-icon="download">Export route &amp; fault log</button>
   </section>
   <section id="help" data-title="Controls" hidden>
-    <dl>
+    <dl class="cityOnly">
       <dt>Steer left / right</dt><dd>A / D</dd><dt>Throttle</dt><dd>W / S</dd>
       <dt>Descend / ascend</dt><dd>Q / E</dd><dt>Walk / run / fly</dt><dd>1 / 2 / 3</dd>
       <dt>Orbit / zoom</dt><dd>Drag / scroll</dd><dt>Pause</dt><dd>Space</dd>
       <dt>City map</dt><dd>M</dd><dt>Hide controls</dt><dd>H</dd><dt>Save image</dt><dd>P</dd>
     </dl>
-    <p>City movement uses recorded NeuroMechFly gait cycles, interactive steering and simplified flight. Limb faults change city motion. Open Navigation for physical trials and Research for graph-controller experiments.</p>
+    <p class="cityOnly">City movement uses recorded NeuroMechFly gait cycles, interactive steering and simplified flight. Limb faults change city motion. Open Navigation for physical trials and Research for graph-controller experiments.</p>
+    <p class="rescueOnly">Launch a survey, then return to base after the first landing. Save the report locally before resetting. Open the map with M, pause with Space, drag to orbit, scroll to zoom, hide controls with H or save an image with P.</p>
+    <p class="rescueOnly">The power bar estimates remaining model energy. Use Environment to change wind and rain or Custom faults to impair a wing or steering. Reset clears faults and retains weather.</p>
     <button id="fullMobile" data-icon="expand">Full screen</button>
   </section>
 </dialog>
 <script>/*THREE*/</script><script>const ASSETS=/*ASSETS*/;</script>
-<script>/*UI*/</script><script>/*SCENE*/</script><script>/*LIFE*/</script><script>/*CONTROL*/</script>
+<script>/*UI*/</script><script>/*SCENE*/</script><script>/*LIFE*/</script>
+<script>/*BRAIN*/
+/*COURSE*/
+/*FLIGHT*/
+/*VALLEY*/
+/*MISSION*/</script>
+<script>/*CONTROL*/</script>
 </body></html>

@@ -64,6 +64,7 @@ function weather(){
   scene.fog.color.setHex([0xf4d7ae,0xc8e0ec,0x7b80a6,0x253455][i]);
   if(!clear)scene.fog.color.lerp(new T.Color(i>1?0x455069:0x98acb6),.66);
   scene.fog.density=climate==="Fog"?.053:wet?.029:clear?.013:.019;
+  if(document.body.classList.contains("rescue"))scene.fog.density*=clear?.48:.68;
   pavement.roughness=wet?.21:.79;
   pavement.color.setHex(wet?0x6a737e:0x9faab0);
   lit.emissive.setHex(i>=2?0xffb44d:0x432c15);
@@ -116,7 +117,8 @@ const lens=new T.ShaderMaterial({
 film.add(new T.Mesh(new T.PlaneGeometry(2,2),lens));
 function renderFrame(){
   skydome.position.copy(camera.position);
-  streetLife.update(elapsed,state);
+  if(rescue.enabled)rescue.update();
+  else streetLife.update(elapsed,state);
   const floor=surfaceAt(state.x,state.y,state.z);
   contact.position.set(state.x-.22*Math.cos(state.heading),state.y-.22*Math.sin(state.heading),floor+.009);
   contact.rotation.z=state.heading;

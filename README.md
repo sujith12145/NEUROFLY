@@ -6,6 +6,8 @@ NEUROFLY runs closed-loop experiments with a 138-neuron subgraph of the adult fe
 
 For live autonomous visual navigation, launch **Start-Navigation.cmd**. Select a map destination and press **Go** to run the physical Flybody walker. [Navigation demo and experimental protocol](NAVIGATION.md)
 
+For the **offline rescue simulation**, double-click **Start-Rescue.cmd** in the configured Windows workspace or open [Rescue](http://127.0.0.1:8765/#rescue) with the dashboard running. Select **Launch survey**, inspect the downward camera image at Hill Outpost, then select **Return to base** and save the report. The flight uses a fictional flood and landslide map, a frozen graph controller and simplified dynamics. [Rescue protocol, tests and limitations](docs/RESCUE_SIMULATION.md)
+
 ## Run locally
 
 [Binocular cue-control results, mission pilots and reproduction commands](docs/NAVIGATION_VALIDATION.md)

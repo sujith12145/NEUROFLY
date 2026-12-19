@@ -31,11 +31,13 @@ for(const slider of document.querySelectorAll("input[type=range]")){
 function initInterface(){
   const drawer=ui("drawer");
   function openPane(id){
+    if(id==="world"&&rescue.enabled)id="routePlan";
     for(const panel of drawer.querySelectorAll("section"))panel.hidden=panel.id!==id;
     ui("drawerTitle").textContent=ui(id).dataset.title;
     keys.clear();
     drawer.showModal();
     if(id==="world")drawMap(true);
+    if(id==="routePlan")rescue.drawMap(true);
   }
   for(const button of document.querySelectorAll("[data-open]")){
     button.onclick=()=>openPane(button.dataset.open);
