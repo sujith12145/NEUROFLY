@@ -21,6 +21,7 @@ def build_arena(research_url):
                          ("SCENE","scene.js"),("LIFE","streetlife.js"),("CONTROL","control.js"),
                          ("DETAIL","detail.js"),("OPTICS","optics.js"),("MAP","map.js"),
                          ("DYNAMICS","dynamics.js"),("BRAIN","brain.js"),
+                         ("PATH","city_path.js"),("TRAFFIC","city_traffic.js"),("PILOT","city_pilot.js"),
                          ("COURSE","rescue_course.js"),("FLIGHT","rescue_flight.js"),
                          ("VALLEY","rescue_scene.js"),("MISSION","rescue_ui.js"),
                          ("RESCUESTYLES","rescue.css")):

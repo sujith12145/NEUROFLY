@@ -72,6 +72,23 @@ window.addEventListener("load",async()=>{
   ui("reset").click();
   ui("food").value=0;ui("food").onchange();ui("pilot").click();step(10);ui("cancelTrip").click();
   if(waypoint||piloting||state.v>0)throw Error("route cancellation");
+  // Exercise the actual map, including a click behind a solid tower.
+  for(const mode of ["walk","run","fly"]){
+    ui("reset").click();
+    Object.assign(state,{x:113,y:114});
+    ui("map").parentElement.click();
+    ui("tripMode").value=mode;ui("tripMode").onchange();
+    const bounds=ui("atlas").getBoundingClientRect();
+    ui("atlas").dispatchEvent(new MouseEvent("click",{
+      clientX:bounds.left+(1+144/world.halfX)*bounds.width/2,
+      clientY:bounds.top+(1-114/world.halfY)*bounds.height/2
+    }));
+    if(!preview||(mode==="fly"?preview.height<26:preview.points.length<2))throw Error("missing "+mode+" route preview");
+    ui("pilot").click();step(900);
+    if(state.mode!==mode||piloting||state.collisions||Math.hypot(state.x-144,state.y-114)>4||
+       !events.some(e=>e.type==="waypoint_arrived"&&!e.adjusted))throw Error("tower detour "+mode);
+  }
+  ui("reset").click();
   ui("pause").click();
   if(!state.paused)throw Error("pause");
   ui("pause").click();

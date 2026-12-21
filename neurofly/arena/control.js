@@ -3,7 +3,7 @@ const faultSurfaces=new Map();
 const targets={LF:"Left front leg",LM:"Left middle leg",LH:"Left hind leg",RF:"Right front leg",RM:"Right middle leg",RH:"Right hind leg",LWing:"Left wing",RWing:"Right wing",grip:"Ground adhesion",steer:"Steering response"};
 const clamp=T.MathUtils.clamp,mix=T.MathUtils.lerp;
 const initial={mode:"walk",paused:false,x:sites[0].x,y:sites[0].y,z:0,v:0,vx:0,vy:0,vz:0,heading:0,
-  phase:0,distance:0,desiredHeight:4,air:0,run:0,bank:0,contact:false,collisions:0};
+  phase:0,distance:0,desiredHeight:4,air:0,run:0,bank:0,contact:false,carLane:null,collisions:0};
 const state={...initial},keys=new Set(),faults={},expiry={},events=[],route=[];
 const canvas=renderer.domElement;
 let elapsed=0,nextSample=0,orbit=0,tilt=0,zoom=1,drag=null,last=performance.now(),uiTime=0;
@@ -13,12 +13,13 @@ function logEvent(type,details){
   if(rescue.enabled)rescue.log(type,details);
   else events.push({time_s:elapsed,type,...details});
 }
+/*DYNAMICS*/
 /*MAP*/
 for(const [key,label] of Object.entries(targets))ui("target").add(new Option(label,key));
 for(const [i,site] of sites.entries())ui("site").add(new Option(site.name,i));
 ui("site").onchange=()=>{
   const site=sites[Number(ui("site").value)];
-  Object.assign(state,{x:site.x,y:site.y,z:citySurfaceAt(site.x,site.y,0),v:0,vx:0,vy:0,vz:0,air:0,run:0,bank:0,phase:0,heading:0,contact:false});
+  Object.assign(state,{x:site.x,y:site.y,z:citySurfaceAt(site.x,site.y,0),v:0,vx:0,vy:0,vz:0,air:0,run:0,bank:0,phase:0,heading:0,contact:false,carLane:null});
   clearTrip();setMode("walk");cameraReady=false;logEvent("relocate",{location:site.name});
   ui("drawer").close();instruments();
 };
@@ -37,6 +38,8 @@ ui("log").onclick=()=>{
 };
 function setMode(m){
   state.mode=m;
+  ui("tripMode").value=m;
+  if(waypoint&&!piloting)previewTrip();
   logEvent("mode",{mode:m});
   document.body.classList.toggle("airborne",m==="fly");
   ui("climbGuide").hidden=m!=="fly";
@@ -152,7 +155,6 @@ ui("zoom").oninput=()=>{
 canvas.onwheel=e=>{
   e.preventDefault();ui("zoom").value=100*clamp(zoom*Math.exp(e.deltaY*.001),.65,3);ui("zoom").oninput();
 };
-/*DYNAMICS*/
 function surfaceAt(x,y,z){
   return rescue.enabled?rescue.floor(x,y):citySurfaceAt(x,y,z,elapsed);
 }
@@ -169,27 +171,26 @@ function move(dt){
   }
   let turn=+keys.has("a")-+keys.has("d");
   const climb=+keys.has("e")-+keys.has("q");
-  if(turn&&piloting){setPilot(false);showNotice("Manual steering")}
+  if((turn||climb)&&piloting){setPilot(false);showNotice("Manual control")}
+  const userHeight=state.desiredHeight;
+  let landing=false;
   if(piloting){
-    const dx=waypoint.x-state.x,dy=waypoint.y-state.y;
-    const angle=Math.atan2(dy,dx)-state.heading;
-    turn=clamp(Math.atan2(Math.sin(angle),Math.cos(angle))*2,-1,1);
-    throttle*=Math.max(0,Math.cos(angle))*clamp(Math.hypot(dx,dy)/4,.15,1);
+    const command=cityPilot.command(state,elapsed,dt,throttle,+ui("wind").value);
+    turn=command.turn;throttle=command.throttle;
+    if(command.stop){
+      if(command.stop==="arrived"&&waypoint.name&&state.mode==="fly")setMode("walk");
+      stopPilot(command.stop);
+    }else{
+      state.desiredHeight=command.height;
+      landing=command.land&&state.mode==="fly";
+    }
   }
   const wasTouching=state.contact;
-  const travelled=integrate(state,faults,dt,throttle,+ui("wind").value,turn,climb,elapsed);
+  const travelled=integrate(state,faults,dt,throttle,+ui("wind").value,turn,climb,elapsed,landing);
+  if(piloting)state.desiredHeight=userHeight;
   if(state.contact&&!wasTouching){
     logEvent("contact",{x:state.x,y:state.y});
     if(!piloting)showNotice("Obstacle ahead · Steer or fly over");
-  }
-  if(piloting){
-    if(state.contact)stopPilot("blocked");
-    else if(Math.hypot(waypoint.x-state.x,waypoint.y-state.y)<1.15){
-      if(waypoint.name&&state.z>.12){
-        if(state.mode==="fly")setMode("walk");
-        state.v=0;
-      }else stopPilot("arrived");
-    }
   }
   if(elapsed>=nextSample){
     route.push({time_s:elapsed,x:state.x,y:state.y,z:state.z,heading:state.heading,mode:state.mode,speed:travelled/dt});
@@ -297,7 +298,7 @@ function instruments(){
   ui("alt").textContent=state.z.toFixed(1);
   ui("dist").textContent=state.distance.toFixed(0);
   ui("clock").textContent=[Math.floor(elapsed/60),Math.floor(elapsed%60)].map(n=>String(n).padStart(2,"0")).join(":");
-  if(piloting)ui("routeStatus").textContent=(waypoint.name||"Waypoint")+" · "+Math.hypot(waypoint.x-state.x,waypoint.y-state.y).toFixed(1)+" mm · Stop";
+  if(piloting)ui("routeStatus").textContent=cityPilot.phase+" · "+cityPilot.remaining(state).toFixed(1)+" mm · Stop";
   ui("height").value=state.desiredHeight;
   ui("heightValue").value=state.desiredHeight.toFixed(1)+" mm";fillSlider(ui("height"));
   if(Object.keys(faults).length)showFaults();
@@ -307,7 +308,8 @@ function instruments(){
 initInterface();
 rescue.init();
 function frame(now){
-  const dt=clamp((now-last)/1000,0,.2);last=now;
+  const planning=!rescue.enabled&&ui("drawer").open&&!ui("world").hidden&&!piloting;
+  const dt=planning?0:clamp((now-last)/1000,0,.2);last=now;
   if(!state.paused&&dt>0){
     const duration=dt*Number(ui("rate").value),steps=Math.ceil(duration*90);
     for(let n=0;n<steps;n++)move(duration/steps);

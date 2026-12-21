@@ -99,12 +99,16 @@
     <button class="accent" id="resumeMap">Back to valley</button>
   </section>
   <section id="world" data-title="City map">
-    <canvas id="atlas" width="660" height="440" aria-label="Select a district or set a waypoint"></canvas>
-    <label for="site">Relocate to district</label><select id="site"></select>
-    <label for="food">Food destination</label><select id="food"><option value="">Choose a fruit cluster</option></select>
-    <p>Choose fruit or tap a map point. The city pilot steers directly and stops at obstacles. Use A or D for manual control.</p>
-    <div class="row"><button class="accent" id="pilot" disabled>Go to waypoint</button><button id="cancelTrip" disabled>Clear</button></div>
+    <canvas id="atlas" width="990" height="660" aria-label="Select a destination on the city map"></canvas>
+    <div class="mapKey"><span>Planned route</span><span>Travelled</span><span>Fruit</span></div>
+    <div class="mapChoices">
+      <label>Travel mode<select id="tripMode"><option value="walk">Walk</option><option value="run">Run</option><option value="fly">Fly</option></select></label>
+      <label>Food destination<select id="food"><option value="">Choose a fruit cluster</option></select></label>
+    </div>
     <p id="mapHint" role="status"></p>
+    <div class="row"><button class="accent" id="pilot" disabled>Go to waypoint</button><button id="cancelTrip" disabled>Clear</button></div>
+    <p>Tap the map to plan a route. Walk or run around buildings, or fly above the roofs. A or D takes back control.</p>
+    <label for="site">Relocate instantly</label><select id="site"></select>
   </section>
   <section id="view" data-title="Camera &amp; rendering" hidden>
     <label for="cam">Camera</label>
@@ -155,6 +159,9 @@
 <script>/*THREE*/</script><script>const ASSETS=/*ASSETS*/;</script>
 <script>/*UI*/</script><script>/*SCENE*/</script><script>/*LIFE*/</script>
 <script>/*BRAIN*/
+/*PATH*/
+/*TRAFFIC*/
+/*PILOT*/
 /*COURSE*/
 /*FLIGHT*/
 /*VALLEY*/

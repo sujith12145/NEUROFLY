@@ -36,7 +36,10 @@ function initInterface(){
     ui("drawerTitle").textContent=ui(id).dataset.title;
     keys.clear();
     drawer.showModal();
-    if(id==="world")drawMap(true);
+    if(id==="world"){
+      if(!piloting)previewTrip();
+      drawMap(true);
+    }
     if(id==="routePlan")rescue.drawMap(true);
   }
   for(const button of document.querySelectorAll("[data-open]")){

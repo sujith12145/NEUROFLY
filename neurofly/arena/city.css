@@ -95,6 +95,18 @@ dialog .row,dialog section>button,#faultList{margin-top:16px}
 .row>*{flex:1;padding:10px 6px}
 #faultList.active,#comparisonResult{color:#ffd198}
 #atlas{width:100%;border-radius:9px;cursor:crosshair;display:block;touch-action:none}
+#drawer:has(#world:not([hidden])){width:min(580px,calc(100vw - 24px),max(412px,75dvh))}
+#world .mapChoices{display:grid;grid-template-columns:minmax(90px,.9fr) minmax(0,1.8fr);gap:12px}
+#world .mapChoices label{min-width:0;margin:12px 0 0}
+#world .mapChoices select{margin-top:5px;font-size:14px;color:#fff}
+.mapKey{display:flex;flex-wrap:wrap;gap:7px 16px;margin-top:10px;font-size:12px;color:var(--soft)}
+.mapKey span{display:flex;align-items:center;gap:5px}
+.mapKey span:before{content:"";display:block;width:17px;height:3px;border-radius:3px;background:#ffca72}
+.mapKey span:nth-child(2):before{background:var(--aqua)}
+.mapKey span:last-child:before{background:#ffc06d;height:8px;width:8px;border-radius:50%}
+#mapHint{color:#ffce8d;margin-bottom:0;font-variant-numeric:tabular-nums}
+#world :is(#site,label[for=site]){font-size:12px}
+#world .row{margin-top:12px}
 dl{display:grid;grid-template-columns:1fr auto;gap:12px}
 dd{margin:0;text-align:right;color:var(--aqua)}
 body.clean>*:not(main):not(script),body.clean #viewport:after{display:none}

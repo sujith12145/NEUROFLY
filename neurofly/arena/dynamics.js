@@ -42,17 +42,17 @@ function cityDrag(v,terminal,rate,dt){
   return [v+change,terminal*dt-change/rate];
 }
 
-function integrate(subject,damage,dt,throttle,wind,turn,climb,time){
+function integrate(subject,damage,dt,throttle,wind,turn,climb,time,landing=false){
   // Limit relative travel per collision test even in a coarse offline trial.
   const steps=Math.ceil(dt*60);
   let travelled=0;
   for(let i=0;i<steps;i++){
-    travelled+=cityStep(subject,damage,dt/steps,throttle,wind,turn,climb,time-(steps-1-i)*dt/steps);
+    travelled+=cityStep(subject,damage,dt/steps,throttle,wind,turn,climb,time-(steps-1-i)*dt/steps,landing);
   }
   return travelled;
 }
 
-function cityStep(s,damage,dt,throttle,wind,turn,climb,time){
+function cityStep(s,damage,dt,throttle,wind,turn,climb,time,landing){
   const vehicles=streetLife.vehicleBounds(time);
   const start=cityClearance(s.x,s.y,s.z,vehicles);
   const grounded=s.z<=start.floor;
@@ -76,7 +76,8 @@ function cityStep(s,damage,dt,throttle,wind,turn,climb,time){
   const [vx,dx]=cityDrag(s.v?s.vx:0,drive*power*Math.cos(s.heading),rate,dt);
   const [vy,dy]=cityDrag(s.v?s.vy:0,drive*power*Math.sin(s.heading)+(grounded?0:wind),rate,dt);
   let x=s.x+dx,y=s.y+dy;
-  let contact=false;
+  let contact=false,sliding=false;
+  s.carLane=null;
   function supportAt(px,py){
     if(Math.abs(px)>world.halfX||Math.abs(py)>world.halfY)return null;
     const surface=cityClearance(px,py,s.z,vehicles);
@@ -92,7 +93,11 @@ function cityStep(s,damage,dt,throttle,wind,turn,climb,time){
     const preferX=Math.abs(edgeX-s.x)<Math.abs(edgeY-s.y);
     const useX=preferX?supportAt(edgeX,s.y):!supportAt(s.x,edgeY);
     x=useX?edgeX:s.x;
-    y=useX?s.y:edgeY;
+    // Keep tangential motion along the bumper. Discarding both components
+    // pins the subject in front of a moving vehicle until the road ends.
+    sliding=useX&&!!supportAt(edgeX,s.y+dy);
+    y=useX?s.y+(sliding?dy:0):edgeY;
+    if(useX)s.carLane=cy;
     contact=true;
   }
   let next=supportAt(x,y);
@@ -120,8 +125,9 @@ function cityStep(s,damage,dt,throttle,wind,turn,climb,time){
   s.desiredHeight=clamp(s.desiredHeight+climb*dt*8,.2,75);
   if(grounded&&Math.abs(next.floor-start.floor)<=.4)s.z=next.floor;
   // A roof may sit above the slider's setpoint. Keep takeoff possible there.
-  const target=flying?Math.max(next.floor+.2,s.desiredHeight):next.floor;
-  const climbRate=flying?clamp(4*(target-s.z),-22,22):-clamp(4*(s.z-target),.6,22);
+  const cruise=flying&&!landing;
+  const target=cruise?Math.max(next.floor+.2,s.desiredHeight):next.floor;
+  const climbRate=cruise?clamp(4*(target-s.z),-22,22):-clamp(4*(s.z-target),.6,22);
   const capacity=1.5*CITY_GRAVITY*wings*Math.cos(s.bank);
   const lift=flying||(!grounded&&s.air>.05)?Math.min(capacity,CITY_GRAVITY+CITY_AIR_DRAG*climbRate):0;
   const [vz,dz]=cityDrag(s.vz,(lift-CITY_GRAVITY)/CITY_AIR_DRAG,CITY_AIR_DRAG,dt);
@@ -136,7 +142,7 @@ function cityStep(s,damage,dt,throttle,wind,turn,climb,time){
   // Bound the friction impulse on touchdown by the normal impact speed.
   const speed=Math.hypot(vx,vy);
   const retained=landed&&!grounded&&speed?Math.max(0,1-.6*traction*Math.abs(vz)/speed):1;
-  s.vx=contact?0:retained*vx;s.vy=contact?0:retained*vy;
+  s.vx=contact?0:retained*vx;s.vy=contact&&!sliding?0:retained*vy;
   s.v=Math.hypot(s.vx,s.vy);
   if(!landed)s.phase+=dt*11*(.5+.5*power);
   else if(!flying&&!contact)s.phase+=travelled*ASSETS[s.mode].hz/ASSETS[s.mode].speed;
