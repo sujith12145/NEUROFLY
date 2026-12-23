@@ -9,6 +9,8 @@ function createPlaneFlight(course,brain,options={}){
   const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
   const wings=[{power:0,health:1},{power:0,health:1}];
   const obstacles=course.obstacles.slice();
+  const eyes=options.vision?createFlightVision(course):null;
+  const gps=options.gps||options.gpsBlackout?createFlightGPS(course,options):null;
   const compensate=options.compensate!==false;
   const s={...start,z:ground(start.x,start.y),vx:0,vy:0,vz:0,heading:0,bank:0,pitch:0,
     yaw:0,t:0,phase:"ready",inbound:false,path:[],index:1,distance:0,
@@ -17,6 +19,8 @@ function createPlaneFlight(course,brain,options={}){
     droppedAt:null,hazard:null,rotors:null,wings,imbalance:0,peakImbalance:0,emergency:"",
     airspeed:0,stallSpeed:0,steeringHealth:1,reserve:0,replans:0,minGap:null,
     recallReason:"",decision:"",decisionTime:0};
+  if(gps)s.gps=gps.state;
+  if(eyes){s.vision=eyes.summary;eyes.capture(s,obstacles)}
   let ticks=0,accumulator=0,airborne=false,unloadUntil=0,touchdown=null;
   const active=()=>["ascent","cruise","descent","braking","unloading"].includes(s.phase);
   function transition(phase,reason=""){
@@ -30,7 +34,7 @@ function createPlaneFlight(course,brain,options={}){
   function route(from,to){
     // Allow overflight only for features below the climb/glide envelope.
     // Remaining disks, including tall obstructions, go through valley A*.
-    const high=obstacles.filter(o=>{
+    const high=(eyes?eyes.known:obstacles).filter(o=>{
       const buffer=o.r+radius+2;
       const ceiling=Math.min(cruiseZ,s.z+.8*Math.max(0,dist(o,from)-buffer),
         ground(to.x,to.y)+.72*(dist(o,to)-buffer));
@@ -41,14 +45,15 @@ function createPlaneFlight(course,brain,options={}){
   s.path=route(start,target);
   function plan(){
     const goal=s.inbound?start:target;
-    s.path=route({x:s.x,y:s.y},goal);
+    const nav=s.gps||s;
+    s.path=route({x:nav.x,y:nav.y},goal);
     s.index=1;s.remaining=dist(s,goal);
     // A fixed wing cannot reverse over the pad. Extend a short departure
     // before turning back so the approach has sufficient descent distance.
     if(s.recallReason&&s.remaining<21){
       const d=23-s.remaining;
-      const exit={x:s.x+d*Math.cos(s.heading),y:s.y+d*Math.sin(s.heading)};
-      const leg=route({x:s.x,y:s.y},exit),back=route(exit,goal);
+      const exit={x:nav.x+d*Math.cos(s.heading),y:nav.y+d*Math.sin(s.heading)};
+      const leg=route({x:nav.x,y:nav.y},exit),back=route(exit,goal);
       if(leg.length&&back.length)s.path=leg.concat(back.slice(1));
     }
     if(!s.path.length){transition("failed","No clear route");return false}
@@ -107,6 +112,17 @@ function createPlaneFlight(course,brain,options={}){
   }
   function tick(input){
     s.t=++ticks*dt;
+    if(gps)s.gps=gps.step(s,input);
+    const nav=s.gps||s;
+    const sensed=eyes?.capture(s,obstacles,nav);
+    if(sensed){
+      s.events.push(sensed);
+      if(["cruise","ascent"].includes(s.phase)&&eyes.onRoute(s,nav,sensed.obstacle,radius)){
+        if(!plan())return;
+        s.replans++;
+        decision(s.path.length>2?"Depth obstacle · detour planned":"Depth obstacle · maintain clearance");
+      }
+    }
     if(s.t>90){transition("failed","Flight time limit");return}
     if(s.phase==="unloading"){
       // Ground crew turns the stationary airframe before relaunch.
@@ -125,20 +141,23 @@ function createPlaneFlight(course,brain,options={}){
       s.hazard={kind:"rock",x:-21,y:-9,r:3.9,height:10.4,time_s:s.t};
       obstacles.push(s.hazard);
       s.events.push({type:"rockfall",time_s:s.t,obstacle:s.hazard});
-      if(!plan())return;
-      s.replans++;
-      decision(s.path.length>2?"Rockfall · detour planned":"Rockfall · climb to clear debris");
+      if(!eyes){
+        if(!plan())return;
+        s.replans++;
+        decision(s.path.length>2?"Rockfall · detour planned":"Rockfall · climb to clear debris");
+      }
     }
     const wind=.18*((input.wind||0)+(input.rain?1.6*Math.sin(s.t*2.3):0));
     const last=s.path.length-1;
-    while(s.index<last&&dist(s,s.path[s.index])<3)s.index++;
-    const point=s.path[s.index],aim=Math.atan2(point.y-s.y,point.x-s.x);
+    while(s.index<last&&dist(nav,s.path[s.index])<3)s.index++;
+    const point=s.path[s.index],aim=Math.atan2(point.y-nav.y,point.x-nav.x);
     const bearing=wrap(aim-s.heading-Math.asin(clip(wind*Math.cos(aim)/Math.max(5,s.airspeed),-.6,.6)));
     const {turn,pace,activity}=brain.step(bearing,dt);
     if(![turn,pace,activity].every(Number.isFinite)){transition("failed","Invalid controller output");return}
     s.signal={bearing,turn,pace,activity};
     if(s.phase==="ascent"&&s.clearance>4)transition("cruise");
-    if(s.phase==="cruise"&&s.index===last&&s.remaining<29&&Math.abs(bearing)<.4)transition("descent");
+    const rangeToGoal=dist(nav,goal);
+    if(s.phase==="cruise"&&s.index===last&&rangeToGoal<29&&Math.abs(bearing)<.4)transition("descent");
     const landing=s.phase==="descent",rolling=s.phase==="braking";
     const targetSpeed=landing?5.35:6+2.6*clip(pace);
     const thrust=s.charge?clip(3*(targetSpeed-s.airspeed)+.024*s.airspeed**2,0,8):0;
@@ -150,7 +169,7 @@ function createPlaneFlight(course,brain,options={}){
     s.reserve=q*health*Math.cos(s.bank)/g;
     // Descend along a bounded glide slope, then flare for the last few
     // units. Aim short by the braking distance, not at the pad center.
-    const range=Math.max(0,s.remaining-1.35),slope=.81;
+    const range=Math.max(0,rangeToGoal-1.35),slope=.81;
     const profile=range<5?slope*range**2/10:slope*(range-2.5);
     const pad=ground(goal.x,goal.y);
     const desired=landing?Math.min(cruiseZ,pad+profile-.09):cruiseZ;
@@ -220,10 +239,11 @@ function createPlaneFlight(course,brain,options={}){
           bank,pitch,airspeed,stallSpeed,imbalance,reserve,steeringHealth}=s;
         s.trace.push({time_s:t,x,y,z,vx,vy,vz,heading,charge,phase,clearance,payload,inbound,replans,
           bank,pitch,airspeed,stallSpeed,imbalance,reserve,steeringHealth,...s.signal,
+          ...(gps?{gps:s.gps}:{}),...(eyes?{vision:{...s.vision}}:{}),
           wings:wings.map(w=>({...w})),wind:input.wind,rain:input.rain,faults:{...input.faults}});
       }
     }
     if(!active())accumulator=0;
   }
-  return {s,active,launch,advance,recall};
+  return {s,active,launch,advance,recall,eyes};
 }

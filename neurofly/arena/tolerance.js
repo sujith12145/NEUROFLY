@@ -112,6 +112,10 @@ function evaluateDelivery(course,payload,config,input){
     flight.advance(.1,{...input,faults:effective});
   }
   return {neural:brain.info,result:s.phase,reason:s.reason,delivered:!!s.droppedAt,
+    ...(s.vision?{vision:{...s.vision}}:{}),
+    ...(s.gps?{gps:{fixes:s.gps.fixes,mode:s.gps.mode,
+      maxFixAge_s:Math.max(0,...s.trace.map(p=>p.gps.age_s)),
+      deadReckoningSamples:s.trace.filter(p=>p.gps.mode==="dead_reckoning").length}}:{}),
     returned:s.phase==="returned",time_s:s.t,remainingEnergy:s.charge,replans:s.replans,
     distance:s.distance,minGap:s.minGap,events:s.events,recallReason:s.recallReason};
 }

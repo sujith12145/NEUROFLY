@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 
 
-def capture(chrome, output, seconds, width, height, mode="hex", panel=False):
+def capture(chrome, output, seconds, width, height, mode="hex", panel=False, sensors=False):
     if not 0 <= seconds <= 30 or width < 320 or height < 320:
         raise ValueError("Invalid viewport or simulation time")
     root = Path(__file__).resolve().parents[1]
@@ -19,9 +19,10 @@ window.addEventListener("load",()=>{
   for(let i=0;i<steps;i++)move(1/120);
   cameraReady=false;
   if(PANEL)ui("motorStatus").click();
+  if(SENSORS)ui("openSensors").click();
   pose();view(1/60);instruments();renderFrame();
 });
-</script>""".replace("STEPS", str(round(seconds*120))).replace("MODE",mode).replace("PANEL",str(panel).lower())
+</script>""".replace("STEPS", str(round(seconds*120))).replace("MODE",mode).replace("PANEL",str(panel).lower()).replace("SENSORS",str(sensors).lower())
     # Advance the real motion integrator manually for a repeatable capture.
     source = source.replace("if(!state.paused&&dt>0){", "if(false){")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -53,6 +54,8 @@ if __name__=="__main__":
     parser.add_argument("--width",type=int,default=1366)
     parser.add_argument("--height",type=int,default=768)
     parser.add_argument("--mode",choices=("hex","quad","plane","flapping","delivery","survey"),default="hex")
-    parser.add_argument("--panel",action="store_true")
+    panels=parser.add_mutually_exclusive_group()
+    panels.add_argument("--panel",action="store_true")
+    panels.add_argument("--sensors",action="store_true")
     args=parser.parse_args()
-    capture(args.chrome,args.output,args.seconds,args.width,args.height,args.mode,args.panel)
+    capture(args.chrome,args.output,args.seconds,args.width,args.height,args.mode,args.panel,args.sensors)

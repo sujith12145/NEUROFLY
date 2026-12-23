@@ -10,6 +10,7 @@ NEUROFLY is a local research simulator. All four aircraft share a fictional floo
 4. Select **Launch delivery**. Press **M** for plans, recent decisions and the measured path. A new rockfall can appear after launch. The craft must land at Hill Outpost and remain there for 1.5 simulated seconds before releasing its kit. A successful delivery automatically begins the return leg. **Recall** attempts to bring the kit back before unloading. A recall, a drop without return or a landing away from base does not count as a successful round trip.
 5. During flight, open the recovery readout to watch estimated health and bounded actuator commands. At the default hexacopter setting M2 loses 55% of its effectiveness after 6 s. A command of 100% to that motor then yields at most 45% of nominal output. The allocator limits its opposing partner and transfers demand to other pairs.
 6. **Report** downloads local JSON with the flight settings, graph and checkpoint identifiers, plan history, decisions, trajectory, faults, delivery status, camera observation when available, and comparison results. The simulation records a sample every 0.1 s and at termination. Save before resetting. Reset clears active faults and telemetry but retains scenario settings. The camera image during descent is for the operator.
+7. **Sensors** shows the forward depth cameras, obstacle detection and the flight position estimate. Set a simulated GPS outage before launch to watch the estimator fall back to velocity integration and then reacquire GPS. **View PX4 flight results** opens previously recorded [PX4 software-in-the-loop trials](PX4_SITL.md) when those are available locally.
 
 ## GPS references
 
@@ -19,20 +20,21 @@ The two points set a spherical reference distance, orientation and scale. The di
 
 ## What is measured
 
-- The same verified 138-neuron, 705-edge FlyWire-derived graph controls steering and pace. Its inputs include the next map bearing. The planner, damage estimators and thrust allocation are explicit algorithms. The camera does not steer. No new biological training or full-brain claim is involved.
-- The delivery controller integrates at 120 Hz. In hover-capable modes a range check triggers braking and replanning for a new rockfall. Velocity checks also look for predicted contact. A stopped craft between the physical footprint and planner margin can depart only on an outward segment until clear. Energy, repeated approaches and lack of progress can trigger recall. A controller can run out of authority, collide or fail to return.
+- The same 138-neuron, 705-edge FlyWire-derived graph controls steering and pace. Its inputs include the next map bearing. The planner, damage estimators and thrust allocation are explicit algorithms. The forward cameras change the route through the planner. No new biological training was performed.
+- With vision enabled, two 64 × 36 depth cameras sample the simulated scene at 8 Hz. The detector compares the observed depths to the known map, fits a circular obstacle to unexpected surfaces and checks for consistency across captures. The planner receives the inferred obstacle. The downward survey camera remains separate.
+- The delivery controller integrates at 120 Hz. Velocity checks look for predicted contact. A stopped craft between the physical footprint and planner margin can depart only on an outward segment until clear. Energy, repeated approaches and lack of progress can trigger recall. A controller can run out of authority, collide or fail to return.
 - The multirotor model observes aggregate simulated force and moment response to prior motor commands. It identifies a single changing rotor after 12 consistent samples. Multiple changes can be ambiguous. The model allocates equal opposing base thrust with a yaw differential. The quad shares one common base and the hex can redistribute across three pairs. An emergency descent can still end in water or a hard impact. Zero commanded power leaves a rotor unobservable. A fully disabled rotor can remain isolated until reset.
 - The flapping model estimates the two effective lift contributions from summed force and differential moment. It adjusts paired commands within their limits. The fixed-wing point mass uses airspeed-dependent lift, limited bank, trim, a glide approach, touchdown and ground braking. It climbs over low obstacles and can route around tall ones. Its scaled crosswind and short ground roll are illustrative. Its return assumes ground turnaround at the outpost.
-- Dynamics omit calibrated inertia, sensor noise and bias, structural failure, motor lag, real propeller aerodynamics, terrain uncertainty and GPS dropouts. The force and moment channels are idealized, with known mass and geometry. The drone and wing tests are separate from the MuJoCo walking experiments. The simple fly modes use known actuator losses directly.
+- The simulated receiver provides noisy position fixes at 5 Hz. A noisy, biased velocity measurement updates the estimated position between fixes and during outages. This short-range receiver is independent of the optional real-world coordinate reference above. Its error model is illustrative. Dynamics omit calibrated inertia, structural failure, motor lag, real propeller aerodynamics and terrain uncertainty. The force and moment channels are idealized, with known mass and geometry. The drone and wing tests are separate from the MuJoCo walking experiments. The simple fly modes use known actuator losses directly.
 
 ## Repeated tests
 
-Each row below is one calm, dry trial per condition with a rockfall, a 15% relative load, 20% graph silencing, seed 7 and both graph recovery steps enabled. The actuator fault begins at 6 s. These are chosen demonstration conditions. Their severities differ, so they do not rank the airframes.
+Each row below is one calm, dry trial per condition with a rockfall, paired depth cameras, a 15% relative load, 20% graph silencing, seed 7 and both graph recovery steps enabled. The actuator fault and a four-second simulated GPS blackout begin at 6 s. Each trial recorded one obstacle detection. All four compensated trials regained GPS. These are chosen demonstration conditions. Their severities differ, so they do not rank the airframes.
 
 | Model | Loss | Rebalancing off | Rebalancing on |
 | --- | --- | --- | --- |
 | Hex | M2 55% | Water contact | Delivered and returned |
-| Quad | M2 30% | Rock contact | Delivered and returned |
+| Quad | M2 30% | Pine contact | Delivered and returned |
 | Flapping | Left wing 35% | Hard landing | Delivered and returned |
 | Fixed wing | Left wing 25% | Stopped outside pad | Delivered and returned |
 
@@ -65,4 +67,4 @@ Run in PowerShell from the repository root with the project Python environment, 
 .\.venv\Scripts\python.exe scripts\verify_city.py "C:\Program Files\Google\Chrome\Application\chrome.exe"
 ~~~
 
-The next hardware-facing milestone is an independent software-in-the-loop comparison with an identified flight stack, vehicle geometry, measured propulsion data and validated failsafes. PX4 documents [airframe-specific control allocation](https://docs.px4.io/main/en/concept/control_allocation) and [motor failure detection using ESC telemetry](https://docs.px4.io/main/en/config/motor_failure_detection). The present simulator does not run PX4 or process real ESC data.
+The [PX4 experiment](PX4_SITL.md) runs in a separate simulator and uses PX4 feedback. The browser uses its own allocator. Neither experiment processes real ESC data. Measured propulsion data and independent validation of each airframe and its failsafes remain outstanding.

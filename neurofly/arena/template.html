@@ -43,8 +43,11 @@
   <div class="neural"><i data-icon="pulse"></i><span id="neuralText"></span></div>
   <div id="cargoStatus"></div>
   <button id="motorStatus" data-open="motorLab" hidden></button>
+  <button id="openSensors" data-open="sensorLab" aria-label="Camera and GPS monitor" hidden>
+    <i data-icon="camera"></i>Sensors<span id="sensorBadge"></span>
+  </button>
   <div class="missionTools"><button id="openTolerance" data-open="tolerance">Fault test</button>
-    <button id="openGPS" data-open="gpsPlan">GPS</button></div>
+    <button id="openGPS" data-open="gpsPlan">GPS route</button></div>
   <button id="viewPhoto" data-open="surveyPhoto" data-icon="camera" hidden>Survey image</button>
 </aside>
 <button class="map" data-open="world" aria-label="Open city map" title="City map and destinations">
@@ -93,6 +96,39 @@
 <dialog id="drawer" aria-labelledby="drawerTitle">
   <div class="drawerTop"><h2 id="drawerTitle"></h2><button class="icon" id="close" data-icon="close" aria-label="Close"></button></div>
   /*GPS_PANEL*/
+  <section id="sensorLab" data-title="Cameras &amp; GPS" hidden>
+    <div class="sensorHeader"><span id="sensorGPS" role="status"></span><span id="sensorClock"></span></div>
+    <div id="depthPreview">
+      <div class="eyePair">
+        <figure><canvas id="depthLeft" width="64" height="36" aria-label="Left simulated depth camera"></canvas><figcaption>Left</figcaption></figure>
+        <figure><canvas id="depthRight" width="64" height="36" aria-label="Right simulated depth camera"></canvas><figcaption>Right</figcaption></figure>
+      </div>
+      <div class="depthScale"><span>Near</span><i></i><span>Far</span><span id="depthFormat"></span></div>
+    </div>
+    <div class="sensorNumbers">
+      <span>Detections<b id="sensorDetections"></b></span><span>Replans<b id="sensorReplans"></b></span>
+      <span title="Closest recorded gap to an obstacle">Min gap<b id="sensorGap"></b></span>
+      <span>GPS fixes<b id="sensorFixes"></b></span><span>Fix age<b id="sensorAge"></b></span>
+      <span title="Horizontal distance between estimated and simulated position">Local error<b id="sensorError"></b></span>
+    </div>
+    <p id="sensorEvidence"></p>
+    <fieldset id="sensorSettings">
+      <legend>Preflight settings</legend>
+      <div>
+        <label><input id="enableVision" type="checkbox" checked> Depth cameras</label>
+        <label><input id="enableGPS" type="checkbox" checked> Simulated GPS</label>
+      </div>
+      <div>
+        <label><input id="gpsBlackout" type="checkbox" checked> Lose GPS</label>
+        <label>at <input id="blackoutStart" type="number" min="0" max="89" value="6"> s</label>
+        <label>for <input id="blackoutDuration" type="number" min="1" max="90" value="4"> s</label>
+      </div>
+    </fieldset>
+    <p id="sensorHint">During GPS loss, the aircraft estimates position from velocity. This test runs offline regardless of GPS reception.</p>
+    <div class="row"><button id="sensorAction" class="accent"></button><button id="sensorDone">Back to valley</button></div>
+    <p class="sensorSource">NEUROFLY simulation · False-color depth in model units (u). The separate PX4 tests run offline in Ubuntu.</p>
+    <!--PX4_RESULTS-->
+  </section>
   <section id="motorLab" data-title="Flight recovery" hidden>
     <p id="motorConclusion"></p>
     <div id="motorBars"></div>
@@ -197,7 +233,7 @@
       <dt>City map</dt><dd>M</dd><dt>Hide controls</dt><dd>H</dd><dt>Save image</dt><dd>P</dd>
     </dl>
     <p class="cityOnly">City movement uses recorded NeuroMechFly gait cycles, interactive steering and simplified flight. Limb faults change city motion. Open Navigation for physical trials and Research for graph-controller experiments.</p>
-    <p class="rescueOnly">Select Supply or Survey before launch. Try Fault test to compare damage and recovery. GPS adds optional reference coordinates. Select Recall to bring the kit home before unloading. Save the report before resetting. Open the route with M, pause with Space, drag to orbit, scroll to zoom, hide controls with H or save an image with P.</p>
+    <p class="rescueOnly">Choose an aircraft before launch. Sensors shows its simulated depth cameras and GPS receiver. GPS route sets optional reference coordinates. Try Fault test to compare damage and recovery. Select Recall to bring the kit home before unloading. Save the report before resetting. Open the route with M, pause with Space, drag to orbit, scroll to zoom, hide controls with H or save an image with P.</p>
     <p class="rescueOnly">The power bar estimates remaining model energy. Use Environment to change wind and rain or Custom faults to impair a wing or steering. Reset clears faults and retains weather.</p>
     <button id="fullMobile" data-icon="expand">Full screen</button>
   </section>
@@ -210,6 +246,8 @@
 /*PILOT*/
 /*BARRIER*/
 /*COURSE*/
+/*FLIGHT_VISION*/
+/*FLIGHT_GPS*/
 /*FLIGHT*/
 /*TOLERANCE*/
 /*ROTORS*/

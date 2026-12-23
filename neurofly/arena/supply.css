@@ -3,6 +3,44 @@
 #missionType{padding:4px 6px;font-size:12px;letter-spacing:normal;margin-left:auto;color:var(--aqua);background:#0b282b}
 #cargoStatus{font-size:12px;color:#ffcd8d;margin-top:6px}
 #motorStatus{font-size:12px;color:var(--aqua);width:100%;padding:7px 3px;margin-top:9px}
+#openSensors{width:100%;gap:6px;padding:7px 9px;font-size:12px;margin-top:6px}
+#openSensors svg{width:15px;height:15px}
+#sensorBadge{margin-left:auto;font-size:11px}
+#sensorBadge,#sensorGPS{color:var(--aqua)}
+#openSensors.lost #sensorBadge,#sensorGPS.lost{color:#ffba79}
+#drawer:has(#sensorLab:not([hidden])){width:min(440px,calc(100vw - 2 * var(--gutter)))}
+#sensorLab{font-variant-numeric:tabular-nums}
+.sensorHeader,.depthScale,#sensorSettings div{display:flex;align-items:center;gap:8px}
+.sensorHeader{justify-content:space-between;font-size:13px;margin-bottom:10px}
+#sensorGPS{font-weight:600}
+#sensorGPS:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:7px}
+.eyePair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.eyePair figure{position:relative;margin:0;min-width:0}
+.eyePair canvas{display:block;width:100%;border:1px solid var(--stroke);border-radius:9px;image-rendering:pixelated}
+.eyePair figcaption{position:absolute;top:5px;left:5px;color:white;background:#061119bf;border-radius:4px;padding:2px 6px;font-size:11px}
+.depthScale{font-size:11px;color:var(--soft);margin-top:6px}
+.depthScale i{height:6px;border-radius:4px;flex:1;background:linear-gradient(90deg,#ffac05,#96e484,#49d8d8,#1b8cb2,#0c192c)}
+#depthFormat{margin-left:8px}
+.sensorNumbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px 6px;padding:12px;border-radius:12px;background:#173137;margin-top:12px;color:var(--soft);font-size:12px}
+.sensorNumbers b{display:block;color:#f7fcfb;font-weight:600;font-size:16px}
+#sensorLab p{font-size:12px;margin:10px 0}
+#sensorLab #sensorEvidence{color:var(--aqua)}
+#sensorSettings{min-width:0;margin:0;padding:6px 10px;border:1px solid var(--stroke);border-radius:10px}
+#sensorSettings legend{font-size:12px;padding:0 5px}
+#sensorSettings div{flex-wrap:wrap;gap:3px 13px}
+#sensorSettings label{display:flex;gap:6px;align-items:center;font-size:12px;margin:4px 0}
+#sensorSettings input{margin:0}
+#sensorSettings input[type=number]{width:47px;background:#07191d;border:1px solid var(--stroke);padding:4px;border-radius:6px}
+#sensorSettings:disabled{opacity:.7}
+#sensorLab .row{margin-top:8px}
+#sensorLab .sensorSource{font-size:11px;margin-bottom:0}
+@media(max-width:530px),(max-height:690px){
+ #openSensors{font-size:11px;padding:5px;gap:4px}
+ #drawer:has(#sensorLab:not([hidden])){padding:14px}
+ .sensorNumbers{padding:9px;font-size:11px;gap:8px 4px}
+ .sensorNumbers b{font-size:14px}
+ #sensorSettings div{gap:3px 8px}
+}
 #motorSettings{border:0;margin:0;padding:0}
 #motorConclusion{color:var(--aqua)}
 #recoveryResults{white-space:pre-line;color:#ffcf92;font-variant-numeric:tabular-nums}
@@ -45,3 +83,4 @@
  .missionTag span,.neural,#brief{display:none}
  #missionType{width:100%}
 }
+#sensorLab .px4Link{display:block;margin:10px 0 0;color:var(--aqua);font-size:13px;text-align:center}

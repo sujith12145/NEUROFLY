@@ -22,7 +22,7 @@ def run_node(probe, timeout=60):
     """Use stdin for both the controller and its data, avoiding shell length limits."""
     if not NODE:
         raise RuntimeError("Node.js is required to run the production flight controller.")
-    files = ("brain.js", "rescue_course.js", "rotor_model.js", "wing_model.js",
+    files = ("brain.js", "rescue_course.js", "flight_gps.js", "flight_vision.js", "rotor_model.js", "wing_model.js",
              "plane_flight.js", "rescue_flight.js", "tolerance.js")
     source = "\n".join((ASSETS / file).read_text(encoding="utf8") for file in files)
     params = dict(payload=city_brain_payload(), settings=SETTINGS, input=CONDITIONS)
@@ -120,7 +120,8 @@ def validate_airframes():
     """Paired dashboard presets, with one condition per vehicle type."""
     return json.loads(run_node("""
 const course=makeRescueCourse(), rows=[];
-const base={...settings,seed:7,adapt:true,delivery:true};
+const base={...settings,seed:7,adapt:true,delivery:true,vision:true,gps:true,
+            gpsBlackout:{start_s:6,duration_s:4}};
 for(const [name,vehicle,key,loss] of [
   ["Hex",{rotors:6},"M2",.55], ["Quad",{rotors:4},"M2",.30],
   ["Flapping",{flapping:true},"LWing",.35], ["Fixed",{plane:true},"LWing",.25]
@@ -128,7 +129,7 @@ for(const [name,vehicle,key,loss] of [
   const config={...base,...vehicle,demo:{key,loss,at:6}};
   const trials=[false,true].map(compensate=>{
     const {neural,events,...outcome}=evaluateDelivery(course,payload,{...config,compensate},input);
-    return {compensate,...outcome,decisions:events.filter(e=>e.type==="decision")};
+    return {compensate,...outcome,decisions:events.filter(e=>["decision","vision_detection"].includes(e.type))};
   });
   rows.push({name,config,trials});
 }

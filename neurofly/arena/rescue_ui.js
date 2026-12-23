@@ -125,6 +125,54 @@ function createRescueInterface(){
       config.plane?"Airspeed "+(s.airspeed||0).toFixed(1)+" u/s · Stall "+(s.stallSpeed||0).toFixed(1)+" u/s":"Paired flapping wings")+
       (s.reserve==null?"":" · Estimated balanced lift "+s.reserve.toFixed(2)+"× weight");
   }
+  function sensorOptions(){
+    const gps=ui("enableGPS").checked,drop=gps&&ui("gpsBlackout").checked;
+    ui("gpsBlackout").disabled=!gps;
+    function seconds(id){
+      const input=ui(id);
+      input.disabled=!drop;
+      input.value=clamp(Math.round(+(input.value||input.defaultValue)),+input.min,+input.max);
+      return +input.value;
+    }
+    const start_s=seconds("blackoutStart"),duration_s=seconds("blackoutDuration");
+    return {gps,vision:ui("enableVision").checked,gpsBlackout:drop?{start_s,duration_s}:null};
+  }
+  function gpsSummary(s){
+    if(!s.gps)return null;
+    const {mode,fixes,age_s,accuracy,fix,x,y}=s.gps;
+    return {mode,fixes,age_s,accuracy,last_fix_s:fix?.time_s??null,error_u:Math.hypot(s.x-x,s.y-y)};
+  }
+  function sensorPanel(s){
+    const nav=s.gps,vision=s.vision;
+    const drifting=nav?.mode==="dead_reckoning"&&s.t>0;
+    const status=!nav?"GPS off":drifting?"Dead reckoning":nav.fixes?"GPS fix":"Awaiting fix";
+    ui("sensorBadge").textContent=drifting?"GPS lost":status;
+    ui("openSensors").classList.toggle("lost",drifting);
+    if(ui("sensorLab").hidden)return;
+    ui("sensorGPS").classList.toggle("lost",drifting);
+    if(ui("sensorGPS").textContent!==status)ui("sensorGPS").textContent=status;
+    ui("sensorClock").textContent=(state.paused?"Paused · ":"")+s.t.toFixed(1)+" s";
+    ui("depthPreview").hidden=!vision;
+    if(vision){
+      const {width,height,left,right}=flight.eyes;
+      ui("depthLeft").getContext("2d").putImageData(new ImageData(left,width,height),0,0);
+      ui("depthRight").getContext("2d").putImageData(new ImageData(right,width,height),0,0);
+      ui("depthFormat").textContent=width+" × "+height+" · "+vision.hz+" Hz";
+    }
+    ui("sensorFixes").textContent=nav?.fixes??"—";
+    ui("sensorAge").textContent=nav?.fix?nav.age_s.toFixed(2)+" s":"—";
+    ui("sensorError").textContent=nav&&s.t?gpsSummary(s).error_u.toFixed(3)+" u":"—";
+    ui("sensorDetections").textContent=vision?.detections??"—";
+    ui("sensorReplans").textContent=s.replans;
+    ui("sensorGap").textContent=s.minGap==null?"—":s.minGap.toFixed(2)+" u";
+    const last=s.events.findLast(e=>e.type==="vision_detection");
+    ui("sensorEvidence").textContent=!vision?"Depth cameras off. The simulator supplies obstacle data.":
+      last?"Obstacle detected at "+last.time_s.toFixed(2)+" s · Range "+last.range.toFixed(1)+" u":
+      s.phase==="ready"?"Cameras ready. Launch to watch for unmapped obstacles.":
+      "No new obstacle confirmed · "+vision.frames+" stereo frames";
+    ui("sensorAction").textContent=s.phase==="ready"?"Launch delivery":!flight.active()?"Save report":
+      state.paused?"Resume":"Pause";
+  }
   function configure(){
     const mode=ui("missionType").value,delivery=mode!=="survey";
     const rotors=mode==="hex"?6:mode==="quad"?4:0;
@@ -136,7 +184,8 @@ function createRescueInterface(){
     const sample={key:rotors?"M2":"LWing",loss:rotors===6?.55:rotors===4?.30:mode==="plane"?.25:.35,at:6};
     demoActive=false;
     demoPending=!!count&&ui("demoMotor").checked;
-    if(count)Object.assign(config,{rotors,flapping:mode==="flapping",plane:mode==="plane",
+    ui("openSensors").hidden=!count;
+    if(count)Object.assign(config,{...sensorOptions(),rotors,flapping:mode==="flapping",plane:mode==="plane",
       compensate:ui("compensate").checked,demo:demoPending?sample:null});
     ui("demoDescription").textContent="Test "+Math.round(sample.loss*100)+"% loss on "+(rotors?"M2":"left wing")+" at 6 s";
     ui("motorStatus").hidden=!count;
@@ -238,11 +287,13 @@ function createRescueInterface(){
       guidance:"A* from stored map, mirrored graph steering and pace, bounded thrust servo",
       controller:{dataset,neurons,edges:edges.length,graph_sha256,checkpoint,checkpoint_sha256},
       config,neural,comparison,gps_reference:gps.summary(),payload:s.payload,droppedAt:s.droppedAt,
+      gps:gpsSummary(s),vision:s.vision?{...s.vision}:null,
       recovery,rotors:s.rotors,wings:s.wings,peakImbalanceRad:s.rotors?s.peakImbalance:null,emergency:s.emergency,
       hazard:s.hazard,replans:s.replans,minGap:s.minGap,recallReason:s.recallReason,
       result:s.phase,reason:s.reason,elapsed_s:s.t,remaining_energy:s.charge,travelled:s.distance,
       course:{start:course.start,target:course.target,water:course.water,obstacles:course.obstacles},
-      survey:s.survey,photo,events:s.events,trace:s.trace};
+      survey:s.survey,photo,events:s.events,
+      trace:s.gps?s.trace.map(sample=>({...sample,gps:gpsSummary(sample)})):s.trace};
   }
   function drawMap(full){
     const canvas=ui(full?"routeMap":"map"),ctx=canvas.getContext("2d");
@@ -261,14 +312,15 @@ function createRescueInterface(){
     ui("dist").textContent=s.remaining.toFixed(1);
     ui("chargeBar").style.width=100*s.charge+"%";
     ui("charge").textContent=Math.round(s.charge*100)+"%";
-    const projected=gps.project(course,s);
+    const projected=gps.project(course,s.gps||s);
     if(projected)ui("gpsPosition").textContent=projected.lat.toFixed(5)+", "+projected.lon.toFixed(5);
-    ui("openGPS").textContent=projected?"GPS ✓":"GPS";
+    ui("openGPS").textContent=projected?"GPS route ✓":"GPS route";
     ui("neuralText").textContent=(neural?neural.live+"/":"")+ASSETS.brain.neurons+" neurons · "+
       (s.signal?"Activity "+s.signal.activity.toFixed(3):neural?neural.bypass.length+" bypasses":ASSETS.brain.edges.length+" edges");
     const done=["returned","failed","recalled"].includes(s.phase);
     ui("missionType").disabled=ui("motorSettings").disabled=ui("trialSettings").disabled=s.phase!=="ready";
-    if(s.rotors||s.wings)motorPanel(s);
+    ui("sensorSettings").disabled=s.phase!=="ready";
+    if(s.rotors||s.wings){motorPanel(s);sensorPanel(s)}
     const phase=s.delivery&&s.phase==="returned"?"Delivery complete":
       s.phase==="cruise"?(s.inbound?"Returning":s.delivery?"En route":"Survey in progress"):
       status[s.phase]||s.phase.charAt(0).toUpperCase()+s.phase.slice(1);
@@ -302,7 +354,14 @@ function createRescueInterface(){
       ui(id).oninput=()=>ui(id+"Value").textContent=ui(id).value+"%";
       ui(id).oninput();
     }
-    for(const id of ["loss","mass","lesionSeed","rockfall","adapt","compensate","demoMotor"])ui(id).onchange=configure;
+    for(const id of ["loss","mass","lesionSeed","rockfall","adapt","compensate","demoMotor",
+      "enableVision","enableGPS","gpsBlackout","blackoutStart","blackoutDuration"])ui(id).onchange=configure;
+    ui("openSensors").addEventListener("click",()=>sensorPanel(flight.s));
+    ui("sensorDone").onclick=()=>ui("drawer").close();
+    ui("sensorAction").onclick=()=>{
+      ui(flight.s.phase==="ready"?"launch":flight.active()?"pause":"report").click();
+      instruments();
+    };
     ui("testTolerance").onclick=runTrials;
     ui("testRecovery").onclick=compareRecovery;
     ui("exportImage").onclick=()=>{

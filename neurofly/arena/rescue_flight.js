@@ -8,6 +8,9 @@ function createRescueFlight(course,brain,options={}){
   const mixer=delivery&&options.rotors?createRotorModel(options.rotors,options.compensate!==false):null;
   const flapper=delivery&&options.flapping?createWingModel(options.compensate!==false):null;
   const terrain={...course,obstacles:course.obstacles.slice()};
+  const eyes=options.vision?createFlightVision(course):null;
+  const gps=options.gps||options.gpsBlackout?createFlightGPS(course,options):null;
+  const map=eyes?{...course,obstacles:eyes.known}:terrain;
   const payloadRatio=delivery?(options.mass??.15):0;
   const limit=(x,a,b)=>Math.max(a,Math.min(b,x));
   const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
@@ -20,6 +23,8 @@ function createRescueFlight(course,brain,options={}){
     delivery,payload:delivery?"onboard":null,droppedAt:null,hazard:null,
     rotors:mixer?.rotors||null,wings:flapper?.wings||null,imbalance:0,peakImbalance:0,pitch:0,emergency:"",
     replans:0,minGap:null,recallReason:"",decision:"",decisionTime:0};
+  if(gps)s.gps=gps.state;
+  if(eyes){s.vision=eyes.summary;eyes.capture(s,terrain.obstacles)}
   let ticks=0,accumulator=0,unloadUntil=0,noticed=false,best=Infinity,lastProgress=0;
   let steerLost=null,brakes=0;
   const active=()=>["ascent","cruise","descent","braking","unloading","diverting","holding"].includes(s.phase);
@@ -32,7 +37,8 @@ function createRescueFlight(course,brain,options={}){
     s.events.push({time_s:s.t,phase,reason,x:s.x,y:s.y,z:s.z,inbound:s.inbound});
   }
   function planTo(goal){
-    const points=planRescueRoute(terrain,{x:s.x,y:s.y},goal,delivery,bodyRadius);
+    const nav=s.gps||s;
+    const points=planRescueRoute(map,{x:nav.x,y:nav.y},goal,delivery,bodyRadius);
     if(!points.length)return false;
     s.path=points;
     s.index=1;s.remaining=distance(s,goal);best=Infinity;lastProgress=s.t;
@@ -64,11 +70,22 @@ function createRescueFlight(course,brain,options={}){
     s.trace.push({time_s:t,x,y,z,vx,vy,vz,heading,charge,phase,clearance,
       ...signal,wind:input.wind,rain:input.rain,faults:{...input.faults},
       payload:s.payload,inbound:s.inbound,replans:s.replans,
+      ...(gps?{gps:s.gps}:{}),...(eyes?{vision:{...s.vision}}:{}),
       ...(mixer?{imbalance:s.imbalance,reserve:s.reserve,motors:s.rotors.map(({power,health})=>({power,health}))}:{}),
       ...(flapper?{imbalance:s.imbalance,reserve:s.reserve,wings:s.wings.map(w=>({...w}))}:{})});
   }
   function tick(input){
     ticks++;s.t=ticks*stepSize;
+    if(gps)s.gps=gps.step(s,input);
+    const nav=s.gps||s;
+    const sensed=eyes?.capture(s,terrain.obstacles,nav);
+    if(sensed){
+      s.events.push(sensed);
+      if(["ascent","cruise"].includes(s.phase)&&eyes.onRoute(s,nav,sensed.obstacle,bodyRadius)){
+        decision("Depth obstacle · braking",{gap:sensed.range});
+        transition("braking");
+      }
+    }
     if(s.phase==="unloading"){
       if(s.t>=unloadUntil){
         s.payload="delivered";s.droppedAt={x:s.x,y:s.y,z:s.z,time_s:s.t};
@@ -116,7 +133,7 @@ function createRescueFlight(course,brain,options={}){
       terrain.obstacles.push(s.hazard);
       s.events.push({type:"rockfall",time_s:s.t,obstacle:s.hazard});
     }
-    if(s.hazard&&!noticed&&s.phase==="cruise"&&!s.inbound){
+    if(!eyes&&s.hazard&&!noticed&&s.phase==="cruise"&&!s.inbound){
       const o=s.hazard,gap=distance(s,o)-o.r-bodyRadius;
       const forward=(o.x-s.x)*Math.cos(s.heading)+(o.y-s.y)*Math.sin(s.heading);
       if((gap<=16&&forward>0)||gap<=8){
@@ -140,8 +157,8 @@ function createRescueFlight(course,brain,options={}){
     // Slow at corners, give the graph the signed bearing of the next
     // visible route point and trim for crosswind. No waypoint snapping.
     if(s.phase==="ascent"&&s.clearance>4)transition("cruise");
-    while(s.index<final&&distance(s,s.path[s.index])<2.5)s.index++;
-    const p=s.path[s.index],range=distance(s,p);
+    while(s.index<final&&distance(nav,s.path[s.index])<2.5)s.index++;
+    const p=s.path[s.index],range=distance(nav,p);
     if(delivery&&s.phase==="cruise"){
       const cost=range+s.path.slice(s.index+1).reduce((d,q,i)=>d+distance(q,s.path[s.index+i]),0);
       if(cost<best-.3){best=cost;lastProgress=s.t}
@@ -156,7 +173,7 @@ function createRescueFlight(course,brain,options={}){
       // the projected stopping corridor intersects a solid before a turn.
       if(speed>1&&ticks%6===0){
         const horizon=.21+speed/(2*limit(brakingForce,3,13));
-        const threat=terrain.obstacles.some(o=>{
+        const threat=map.obstacles.some(o=>{
           const dx=o.x-s.x,dy=o.y-s.y;
           if(Math.abs(dx)>o.r+speed*horizon+1.4||Math.abs(dy)>o.r+speed*horizon+1.4)return false;
           const t=limit((dx*s.vx+dy*s.vy)/(speed*speed),0,horizon);
@@ -180,7 +197,7 @@ function createRescueFlight(course,brain,options={}){
     if(s.phase==="descent"&&range>2)transition("cruise");
     const emergency=s.phase==="diverting",landing=s.phase==="descent"||emergency;
     const wind=input.wind+(input.rain?1.6*Math.sin(s.t*2.3)+.7*Math.sin(s.t*4):0);
-    const aim=Math.atan2(p.y-s.y,p.x-s.x);
+    const aim=Math.atan2(p.y-nav.y,p.x-nav.x);
     const headingError=aim-s.heading-Math.asin(limit(.009*wind*Math.cos(aim),-.68,.68));
     const bearing=Math.atan2(Math.sin(headingError),Math.cos(headingError));
     const {turn,activity,pace}=brain.step(bearing,stepSize);
@@ -209,8 +226,8 @@ function createRescueFlight(course,brain,options={}){
     let up=limit(gravity+5*(targetVz-s.vz),0,maxForce);
     const thrustXY=Math.sqrt(Math.max(0,maxForce*maxForce-up*up));
     const trim=delivery&&landing&&!emergency?1.4:0;
-    const ax=4.6*(desiredSpeed*Math.cos(s.heading)-s.vx+trim*(goal.x-s.x))+drag*s.vx;
-    const ay=4.6*(desiredSpeed*Math.sin(s.heading)-s.vy+trim*(goal.y-s.y))+drag*(s.vy-(delivery?.9:.6)*wind);
+    const ax=4.6*(desiredSpeed*Math.cos(s.heading)-s.vx+trim*(goal.x-nav.x))+drag*s.vx;
+    const ay=4.6*(desiredSpeed*Math.sin(s.heading)-s.vy+trim*(goal.y-nav.y))+drag*(s.vy-(delivery?.9:.6)*wind);
     const share=Math.min(1,thrustXY/(Math.hypot(ax,ay)||1));
     let fx=share*ax,fy=share*ay;
     if(flapper){
@@ -322,5 +339,5 @@ function createRescueFlight(course,brain,options={}){
     }
     if(!active())accumulator=0;
   }
-  return {s,active,launch,advance,recall};
+  return {s,active,launch,advance,recall,eyes};
 }

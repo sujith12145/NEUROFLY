@@ -10,6 +10,9 @@ ASSETS = Path(__file__).with_name("arena")
 
 def build_arena(research_url):
     page = (ASSETS/"template.html").read_text(encoding="utf-8-sig")
+    if (ASSETS.parents[1]/"results"/"px4"/"index.html").is_file():
+        url = "/px4" if research_url.startswith("/") else "px4/index.html"
+        page = page.replace("<!--PX4_RESULTS-->", f'<a class="px4Link" href="{url}" target="_blank" rel="noopener">View PX4 flight results ↗</a>')
     embedded = {"brain": city_brain_payload()}
     for name in ("anatomy","walk","run"):
         embedded[name] = json.loads((ASSETS/(name+".json")).read_text())
@@ -25,6 +28,7 @@ def build_arena(research_url):
                          ("BARRIER","city_barrier.js"),("TOLERANCE","tolerance.js"),
                          ("GPS","gps.js"),("GPS_PANEL","gps_panel.html"),("GPS_CSS","gps.css"),
                          ("AID","aid_scene.js"),("SUPPLY_CSS","supply.css"),
+                         ("FLIGHT_VISION","flight_vision.js"),("FLIGHT_GPS","flight_gps.js"),
                          ("ROTORS","rotor_model.js"),("DRONE","drone_scene.js"),
                          ("WINGS","wing_model.js"),("PLANE","plane_flight.js"),("AIRCRAFT","plane_scene.js"),
                          ("COURSE","rescue_course.js"),("FLIGHT","rescue_flight.js"),

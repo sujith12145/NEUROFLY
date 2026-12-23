@@ -130,6 +130,15 @@ window.addEventListener("load",async()=>{
   pose();view(1/60);renderFrame();
   if(rescue.report().replans!==1||!ui("missionType").disabled||rescue.report().payload!=="onboard")
     throw Error("delivery detour");
+  ui("openSensors").click();step(125);instruments();
+  const leftPixels=ui("depthLeft").getContext("2d").getImageData(0,0,64,36).data;
+  const rightPixels=ui("depthRight").getContext("2d").getImageData(0,0,64,36).data;
+  if(ui("sensorGPS").textContent!=="Dead reckoning"||ui("sensorDetections").textContent!=="1"||
+     !leftPixels.some((value,i)=>value!==rightPixels[i]))throw Error("no binocular response during outage");
+  ui("sensorAction").click();if(!state.paused)throw Error("sensor pause");
+  ui("sensorAction").click();step(210);instruments();
+  if(ui("sensorGPS").textContent!=="GPS fix")throw Error("receiver failed to recover");
+  ui("sensorDone").click();
   step(2000);instruments();pose();view(1/60);renderFrame();
   const trip=rescue.report();
   if(trip.result!=="returned"||trip.payload!=="delivered"||!trip.droppedAt||trip.minGap<=0||
@@ -152,6 +161,8 @@ window.addEventListener("load",async()=>{
     }
     step(2300);instruments();
     const landed=rescue.report();
+    if(mode!=="delivery"&&(!landed.vision?.detections||!landed.gps?.fixes||
+      !landed.trace.some(p=>p.gps?.mode==="dead_reckoning")))throw Error("missing sensor trace "+mode);
     if(landed.result!=="returned"||!landed.droppedAt)throw Error(mode+" "+landed.result+" "+landed.reason);
   }
   ui("reset").click();ui("missionType").value="survey";ui("missionType").onchange();

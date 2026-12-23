@@ -8,6 +8,8 @@ For live autonomous visual navigation, launch **Start-Navigation.cmd**. Select a
 
 For the **offline supply simulation**, double-click **Start-Rescue.cmd** or open [Rescue](http://127.0.0.1:8765/#rescue). Select **Launch delivery**. The default hexacopter faces a new rockfall and a 55% loss on motor 2 at six seconds. Open the motor readout to compare recovery off and on. **Fault test** compares five graph variants. **GPS** adds optional coordinate references. Use **Report** to save the flight locally. [Delivery tests and limits](docs/AID_DELIVERY.md) cover all four aircraft models. The simulator has no hardware output.
 
+In Rescue, **Sensors** shows two simulated depth cameras and lets you interrupt simulated GPS. **View PX4 flight results** opens the [offline flight log](http://127.0.0.1:8765/px4). Run **Start-PX4.cmd** to repeat the four-aircraft software-in-the-loop experiment on the configured WSL workstation. The flight tests run without internet after the initial build. See the [PX4 setup, measurements and model limitations](docs/PX4_SITL.md).
+
 To run the original survey, choose **Survey fly** before launch. Inspect the downward camera image at Hill Outpost and select **Return to base**. See the [survey protocol](docs/RESCUE_SIMULATION.md).
 
 ## Run locally

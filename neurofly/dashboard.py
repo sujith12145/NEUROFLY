@@ -42,6 +42,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send(build_arena("/research").encode(),"text/html; charset=utf-8")
         elif path == "/navigation":
             self.send((ROOT/"neurofly/navigation.html").read_bytes(),"text/html; charset=utf-8")
+        elif path == "/px4":
+            report = ROOT/"results/px4/index.html"
+            if report.is_file():
+                self.send(report.read_bytes(),"text/html; charset=utf-8")
+            else:
+                self.send(b"Run the offline PX4 trial suite first.", "text/plain", 404)
         elif path == "/navigation-study":
             study = ROOT/"results/navigation-study.json"
             self.send(study.read_bytes() if study.exists() else b"{}", "application/json")
