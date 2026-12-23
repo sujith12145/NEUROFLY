@@ -1,0 +1,38 @@
+<section id="gpsPlan" data-title="GPS route" hidden>
+  <p>Match the fictional valley to two locations. Coordinates use decimal degrees. Use minus for south or west.</p>
+  <fieldset>
+    <legend>Base</legend>
+    <div class="gpsPair">
+      <label>Latitude<input type="text" id="gpsBaseLat" autocomplete="off" spellcheck="false" placeholder="−90 to 90"></label>
+      <label>Longitude<input type="text" id="gpsBaseLon" autocomplete="off" spellcheck="false" placeholder="−180 to 180"></label>
+    </div>
+    <button type="button" id="gpsLocate" data-icon="pin" aria-describedby="gpsPrivacy">Use device location</button>
+    <p id="gpsPrivacy">Device location may require permission and network access. Manual entry and pasted receiver fixes work offline.</p>
+    <details>
+      <summary>Paste an offline receiver fix</summary>
+      <label for="gpsNmea">One NMEA GGA sentence with checksum</label>
+      <input id="gpsNmea" type="text" autocomplete="off" spellcheck="false" placeholder="$GPGGA,… or $GNGGA,…">
+      <button type="button" id="gpsParse">Set base from fix</button>
+    </details>
+    <p id="gpsSource" role="status"></p>
+  </fieldset>
+  <fieldset>
+    <legend>Delivery point</legend>
+    <div class="gpsPair">
+      <label>Latitude<input type="text" id="gpsTargetLat" autocomplete="off" spellcheck="false" placeholder="−90 to 90"></label>
+      <label>Longitude<input type="text" id="gpsTargetLon" autocomplete="off" spellcheck="false" placeholder="−180 to 180"></label>
+    </div>
+  </fieldset>
+  <div class="row">
+    <button type="button" id="gpsApply" class="accent">Apply route</button>
+    <button type="button" id="gpsClear">Clear</button>
+  </div>
+  <p id="gpsMessage" role="status"></p>
+  <div id="gpsMetrics" hidden>
+    <div class="gpsBearing" aria-hidden="true">N<span id="gpsNeedle"></span></div>
+    <div>Direct distance<strong id="gpsDistance"></strong></div>
+    <div>Initial bearing<strong id="gpsHeading"></strong></div>
+    <div>Simulated position<strong id="gpsPosition"></strong></div>
+  </div>
+  <p>The route sets a scale and bearing for this simulation. Buildings, hazards and flight time stay fictional. NEUROFLY keeps exact coordinates in this tab and omits them from reports.</p>
+</section>

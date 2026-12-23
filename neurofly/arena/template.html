@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NEUROFLY · City arena</title>
 <style>/*STYLES*/
-/*RESCUESTYLES*/</style>
+/*RESCUESTYLES*/
+/*GPS_CSS*/
+/*SUPPLY_CSS*/</style>
 </head>
 <body>
 <main id="viewport" aria-label="Interactive 3D city"></main>
@@ -32,11 +34,17 @@
   <div class="reading"><span id="lamp"></span><span id="simState">Live</span><span class="line"></span><span id="clock">00:00</span><span class="line"></span><span id="conditions">Golden hour</span></div>
 </div>
 <aside id="mission" class="rescueOnly" aria-label="Mission telemetry">
-  <div class="missionTag"><span></span>OFFLINE DRILL</div>
+  <div class="missionTag"><span></span>OFFLINE SIM
+    <select id="missionType" aria-label="Mission type"><option value="hex">Hex drone</option><option value="quad">Quad drone</option><option value="flapping">Flapping wing</option><option value="plane">Fixed wing</option><option value="delivery">Supply fly</option><option value="survey">Survey fly</option></select>
+  </div>
   <strong id="objective">Reach Hill Outpost</strong>
   <div id="brief">Cross the flood and bypass the rockfall.</div>
   <div class="power"><i><b id="chargeBar"></b></i><span id="charge">100%</span></div>
   <div class="neural"><i data-icon="pulse"></i><span id="neuralText"></span></div>
+  <div id="cargoStatus"></div>
+  <button id="motorStatus" data-open="motorLab" hidden></button>
+  <div class="missionTools"><button id="openTolerance" data-open="tolerance">Fault test</button>
+    <button id="openGPS" data-open="gpsPlan">GPS</button></div>
   <button id="viewPhoto" data-open="surveyPhoto" data-icon="camera" hidden>Survey image</button>
 </aside>
 <button class="map" data-open="world" aria-label="Open city map" title="City map and destinations">
@@ -60,7 +68,7 @@
       <button data-mode="run" aria-pressed="false"><i data-icon="run"></i>Run</button>
       <button data-mode="fly" aria-pressed="false"><i data-icon="wing"></i>Fly</button>
     </div>
-    <button id="launch" class="accent rescueOnly" data-icon="wing"><span id="launchText">Launch survey</span></button>
+    <button id="launch" class="accent rescueOnly" data-icon="wing"><span id="launchText">Launch delivery</span></button>
     <button id="report" class="rescueOnly" title="Save flight report" data-icon="download" aria-label="Save flight report">Report</button>
     <div class="playback">
       <button class="icon" id="pause" aria-label="Pause" title="Pause (Space)" data-icon="pause"></button>
@@ -79,23 +87,61 @@
 <div id="guide"><kbd>A</kbd><kbd>D</kbd> Steer <kbd>W</kbd><kbd>S</kbd> Throttle <span id="climbGuide" hidden><kbd>Q</kbd><kbd>E</kbd> Height</span> <i data-icon="mouse"></i> Drag to orbit</div>
 <div id="pad"><button data-key="a" aria-label="Steer left" data-icon="left"></button><button data-key="d" aria-label="Steer right" data-icon="right"></button><button data-key="q" aria-label="Descend" data-icon="down"></button><button data-key="e" aria-label="Ascend" data-icon="up"></button></div>
 <button id="routeStatus" hidden title="Stop pilot"></button>
+<button id="roadblock" class="cityOnly" hidden>Add obstacle ahead</button>
 <div id="notice" role="status"></div>
 <div id="status" role="alert"></div>
 <dialog id="drawer" aria-labelledby="drawerTitle">
   <div class="drawerTop"><h2 id="drawerTitle"></h2><button class="icon" id="close" data-icon="close" aria-label="Close"></button></div>
+  /*GPS_PANEL*/
+  <section id="motorLab" data-title="Flight recovery" hidden>
+    <p id="motorConclusion"></p>
+    <div id="motorBars"></div>
+    <p id="motorMargin"></p>
+    <fieldset id="motorSettings">
+      <label><input type="checkbox" id="compensate" checked> Rebalance after detection</label>
+      <label><input type="checkbox" id="demoMotor" checked> <span id="demoDescription"></span></label>
+    </fieldset>
+    <p>Health estimates use combined force and torque. A single-fault model can miss simultaneous faults. Bars show control commands.</p>
+    <button id="testRecovery" class="accent">Compare recovery off and on</button>
+    <p id="recoveryResults" role="status"></p>
+    <button id="motorFault">Set a custom fault</button>
+    <p>Use Reset to change recovery settings. The simulation can abort, land locally or lose control if too little thrust remains. No physical aircraft is connected.</p>
+  </section>
+  <section id="tolerance" data-title="Fault tolerance" hidden>
+    <p id="graphStats"></p>
+    <fieldset id="trialSettings">
+      <label for="loss">Silenced neurons <output id="lossValue"></output></label>
+      <input id="loss" type="range" min="0" max="100" step="5" value="20">
+      <label for="mass">Kit mass relative to fly <output id="massValue"></output></label>
+      <input id="mass" type="range" min="0" max="30" value="15">
+      <label for="lesionSeed">Damage seed <input id="lesionSeed" type="number" value="7" min="0" max="999999" step="1"></label>
+      <label><input type="checkbox" id="adapt" checked> Rewire and refit before launch</label>
+      <label><input type="checkbox" id="rockfall" checked> Trigger a rockfall during flight</label>
+    </fieldset>
+    <p id="trialHint">Changes apply before launch. Reset to edit after takeoff.</p>
+    <button class="accent" id="testTolerance">Compare five flights</button>
+    <div id="trialOutcome" hidden>
+      <p id="trialSummary" role="status"></p>
+      <table><thead><tr><th>Graph</th><th>Outcome</th><th>Time</th><th>Energy left</th></tr></thead>
+        <tbody id="trialRows"></tbody></table>
+      <p id="trialDetails"></p>
+    </div>
+    <p>Each flight starts at base with the same payload, weather and current actuator faults. Damaged runs share one neuron mask. Refit learns from intact graph outputs before launch. Save the results with Report.</p>
+  </section>
   <section id="surveyPhoto" data-title="Outpost camera" hidden>
     <img id="outpostImage" alt="Rendered downward view during the approach to Hill Outpost">
     <p id="photoPosition"></p>
     <p>Simulated camera · Stored on this device for this survey. Download a copy or save the flight report before resetting.</p>
     <button class="accent" id="exportImage" data-icon="download">Download image</button>
   </section>
-  <section id="routePlan" data-title="Valley survey" hidden>
-    <canvas id="routeMap" width="660" height="424" aria-label="Map of the survey route"></canvas>
+  <section id="routePlan" data-title="Valley route" hidden>
+    <canvas id="routeMap" width="660" height="424" aria-label="Map of the valley route"></canvas>
     <div class="legend"><span>● Base</span><span>● Hill Outpost</span><span>● Rockfall</span></div>
-    <p>Launch from base, fly over floodwater, avoid the landslide and land at the outpost. Select Return to base to bring the survey log back.</p>
+    <p id="routeDecisions"></p>
+    <p>Supply trips unload after landing and return automatically. For surveys, select Return to base after landing.</p>
     <p>The dashed route comes from a stored terrain map. The graph controller uses the next heading to steer. The solid line records actual movement.</p>
     <p id="graphInfo"></p>
-    <p>Offline simulation in model units (u). No real locations, live cameras or emergency messages.</p>
+    <p>Fictional terrain in model units (u). GPS references are optional. There is no vehicle link or emergency messaging.</p>
     <button class="accent" id="resumeMap">Back to valley</button>
   </section>
   <section id="world" data-title="City map">
@@ -151,7 +197,7 @@
       <dt>City map</dt><dd>M</dd><dt>Hide controls</dt><dd>H</dd><dt>Save image</dt><dd>P</dd>
     </dl>
     <p class="cityOnly">City movement uses recorded NeuroMechFly gait cycles, interactive steering and simplified flight. Limb faults change city motion. Open Navigation for physical trials and Research for graph-controller experiments.</p>
-    <p class="rescueOnly">Launch a survey, then return to base after the first landing. Save the report locally before resetting. Open the map with M, pause with Space, drag to orbit, scroll to zoom, hide controls with H or save an image with P.</p>
+    <p class="rescueOnly">Select Supply or Survey before launch. Try Fault test to compare damage and recovery. GPS adds optional reference coordinates. Select Recall to bring the kit home before unloading. Save the report before resetting. Open the route with M, pause with Space, drag to orbit, scroll to zoom, hide controls with H or save an image with P.</p>
     <p class="rescueOnly">The power bar estimates remaining model energy. Use Environment to change wind and rain or Custom faults to impair a wing or steering. Reset clears faults and retains weather.</p>
     <button id="fullMobile" data-icon="expand">Full screen</button>
   </section>
@@ -162,9 +208,18 @@
 /*PATH*/
 /*TRAFFIC*/
 /*PILOT*/
+/*BARRIER*/
 /*COURSE*/
 /*FLIGHT*/
+/*TOLERANCE*/
+/*ROTORS*/
+/*WINGS*/
+/*PLANE*/
+/*GPS*/
 /*VALLEY*/
+/*AID*/
+/*DRONE*/
+/*AIRCRAFT*/
 /*MISSION*/</script>
 <script>/*CONTROL*/</script>
 </body></html>

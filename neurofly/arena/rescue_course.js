@@ -47,17 +47,25 @@ function makeRescueCourse(){
 
 // Plan on a 2-unit grid. Reject entire segments against expanded footprint
 // disks, including diagonals. Water is flyable but cannot support a landing.
-function planRescueRoute(course,from,to){
+function planRescueRoute(course,from,to,allowExit=false,radius=.8){
   const margin=3.4,h=2;
   const length=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const blocked=(a,b)=>{
     const dx=b.x-a.x,dy=b.y-a.y,dd=dx*dx+dy*dy||1;
     return course.obstacles.some(o=>{
+      if(allowExit){
+        // A stopped fly can be inside the planner's extra margin while
+        // still physically clear. Permit only outward motion until clear.
+        const x=a.x-o.x,y=a.y-o.y,dist2=x*x+y*y;
+        if(dist2<(o.r+margin)**2&&dist2>(o.r+radius)**2&&
+           x*dx+y*dy>=0&&(dx||dy))return false;
+      }
       const t=Math.min(1,Math.max(0,((o.x-a.x)*dx+(o.y-a.y)*dy)/dd));
       return (o.x-a.x-t*dx)**2+(o.y-a.y-t*dy)**2<(o.r+margin)**2;
     });
   };
-  if(blocked(from,from)||blocked(to,to))return [];
+  const inside=course.obstacles.some(o=>length(o,from)<=o.r+radius);
+  if(inside||(!allowExit&&blocked(from,from))||blocked(to,to))return [];
   const first={x:from.x,y:from.y,g:0,f:length(from,to),parent:null};
   const open=[first],best=new Map([[from.x+","+from.y,0]]);
   while(open.length){
@@ -78,7 +86,10 @@ function planRescueRoute(course,from,to){
       return short;
     }
     for(let dx=-h;dx<=h;dx+=h)for(let dy=-h;dy<=h;dy+=h){
-      const x=p.x+dx,y=p.y+dy,key=x+","+y,g=p.g+Math.hypot(dx,dy);
+      // Anchor the grid to the actual start. Repeated float additions near
+      // zero can otherwise generate duplicate keys for the same cell.
+      const x=from.x+h*Math.round((p.x+dx-from.x)/h),y=from.y+h*Math.round((p.y+dy-from.y)/h);
+      const key=x+","+y,g=p.g+Math.hypot(dx,dy);
       if(Math.abs(x)>course.halfX-margin||Math.abs(y)>course.halfY-margin||
          g>=(best.get(key)??Infinity))continue;
       const v={x,y,g,parent:p};

@@ -23,8 +23,7 @@ function createCityPlanner(){
   const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
   // Overhangs high enough to walk underneath are not walls. A second,
   // stricter projection is only needed for vertical takeoff.
-  const solids=obstacles.filter(o=>o[5]===undefined||o[5]<CITY_BODY_HEIGHT+.4);
-  const groundBlocks=solids.slice();
+  const shorelines=[];
   // Cut raised dry docks out of the water before padding each shoreline.
   for(const lake of cityFloors.filter(f=>f.water)){
     let pieces=[[lake.x-lake.hx,lake.y-lake.hy,lake.x+lake.hx,lake.y+lake.hy]];
@@ -41,11 +40,25 @@ function createCityPlanner(){
       }
       pieces=next;
     }
-    for(const [l,b,r,t] of pieces)groundBlocks.push([(l+r)/2,(b+t)/2,(r-l)/2,(t-b)/2]);
+    for(const [l,b,r,t] of pieces)shorelines.push([(l+r)/2,(b+t)/2,(r-l)/2,(t-b)/2]);
   }
+  // A route may outlive an obstruction's insertion, removal or motion.
+  // Snapshot the numeric bounds, since the renderer can edit them in place.
+  let snapshot=null,groundBlocks=[],blocked,revision=0;
+  function refresh(){
+    if(snapshot&&snapshot.length===obstacles.length&&obstacles.every((box,i)=>{
+      const copy=snapshot[i];
+      for(let j=0;j<6;j++)if(box[j]!==copy[j])return false;
+      return true;
+    }))return;
+    snapshot=obstacles.map(box=>box.slice());
+    groundBlocks=shorelines.concat(snapshot.filter(o=>o[5]===undefined||o[5]<CITY_BODY_HEIGHT+.4));
+    blocked=null;
+    revision++;
+  }
+  refresh();
   const clear=(a,b,pad=margin)=>!groundBlocks.some(o=>citySegmentHits(a,b,o,pad));
   const point=id=>({x:id%w*spacing-world.halfX,y:Math.floor(id/w)*spacing-world.halfY});
-  let blocked;
   function prepare(){
     if(blocked)return;
     blocked=new Uint8Array(w*h);
@@ -153,6 +166,7 @@ function createCityPlanner(){
   }
 
   function plan(s,destination){
+    refresh();
     const from={x:s.x,y:s.y},to={x:destination.x,y:destination.y};
     const flying=s.mode==="fly";
     let points=[],height=0,exitHeight=null;
@@ -176,7 +190,27 @@ function createCityPlanner(){
     }else points=cityTrafficCrossings(from,groundRoute(from,to),clear);
     if(!points.length)return null;
     const goal=points.at(-1);
-    return {points,height,exitHeight,goal,mode:s.mode,adjusted:distance(goal,to)>.03};
+    return {points,height,exitHeight,goal,mode:s.mode,adjusted:distance(goal,to)>.03,
+      revision,objectCount:obstacles.length};
   }
-  return {plan,clear};
+  function needsPlan(s,trip,index){
+    refresh();
+    if(trip.revision===revision)return false;
+    const removed=trip.objectCount>obstacles.length;
+    trip.revision=revision;
+    trip.objectCount=obstacles.length;
+    if(trip.adjusted||removed)return true;
+    let a=s;
+    for(let i=index;i<trip.points.length;i++){
+      const b=trip.points[i];
+      if(trip.mode==="fly"){
+        const z=i===0&&trip.exitHeight!==null?trip.exitHeight:trip.height;
+        if(snapshot.some(o=>o[4]+1>z&&(o[5]===undefined||o[5]<z+CITY_BODY_HEIGHT)&&
+           citySegmentHits(a,b,o,margin)))return true;
+      }else if(!clear(a,b,CITY_BODY_RADIUS+.25))return true;
+      a=b;
+    }
+    return false;
+  }
+  return {plan,clear,needsPlan};
 }

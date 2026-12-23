@@ -1,6 +1,7 @@
 const streetLife=createStreetLife();
 const faultSurfaces=new Map();
 const targets={LF:"Left front leg",LM:"Left middle leg",LH:"Left hind leg",RF:"Right front leg",RM:"Right middle leg",RH:"Right hind leg",LWing:"Left wing",RWing:"Right wing",grip:"Ground adhesion",steer:"Steering response"};
+for(let i=1;i<=6;i++)targets["M"+i]="Motor "+i;
 const clamp=T.MathUtils.clamp,mix=T.MathUtils.lerp;
 const initial={mode:"walk",paused:false,x:sites[0].x,y:sites[0].y,z:0,v:0,vx:0,vy:0,vz:0,heading:0,
   phase:0,distance:0,desiredHeight:4,air:0,run:0,bank:0,contact:false,carLane:null,collisions:0};
@@ -11,13 +12,21 @@ let cameraReady=false;
 const rescue=createRescueInterface();
 function logEvent(type,details){
   if(rescue.enabled)rescue.log(type,details);
-  else events.push({time_s:elapsed,type,...details});
+  else {
+    events.push({time_s:elapsed,type,...details});
+    if(type==="city_plan"&&details.reason==="obstacle")showNotice("Route changed · Avoiding obstacle");
+  }
 }
 /*DYNAMICS*/
 /*MAP*/
-for(const [key,label] of Object.entries(targets))ui("target").add(new Option(label,key));
+for(const [key,label] of Object.entries(targets)){
+  const option=new Option(label,key);
+  option.hidden=option.disabled=key.startsWith("M");
+  ui("target").add(option);
+}
 for(const [i,site] of sites.entries())ui("site").add(new Option(site.name,i));
 ui("site").onchange=()=>{
+  barrier.clear();
   const site=sites[Number(ui("site").value)];
   Object.assign(state,{x:site.x,y:site.y,z:citySurfaceAt(site.x,site.y,0),v:0,vx:0,vy:0,vz:0,air:0,run:0,bank:0,phase:0,heading:0,contact:false,carLane:null});
   clearTrip();setMode("walk");cameraReady=false;logEvent("relocate",{location:site.name});
@@ -111,6 +120,7 @@ function recenter(){
 ui("recenter").onclick=recenter;
 ui("reset").onclick=()=>{
   if(rescue.enabled){rescue.reset();return}
+  barrier.clear();
   Object.assign(state,initial);clearTrip();keys.clear();setMode("walk");setPaused(false);
   ui("clear").click();
   for(const id of ["pace","wind","height"]){
@@ -175,7 +185,7 @@ function move(dt){
   const userHeight=state.desiredHeight;
   let landing=false;
   if(piloting){
-    const command=cityPilot.command(state,elapsed,dt,throttle,+ui("wind").value);
+    const command=cityPilot.command(state,elapsed,dt,throttle,+ui("wind").value,faults);
     turn=command.turn;throttle=command.throttle;
     if(command.stop){
       if(command.stop==="arrived"&&waypoint.name&&state.mode==="fly")setMode("walk");
@@ -292,6 +302,7 @@ function view(dt){
 }
 function instruments(){
   if(rescue.enabled){rescue.instruments();return}
+  barrier.sync();
   const nearest=sites.reduce((best,s)=>Math.hypot(s.x-state.x,s.y-state.y)<Math.hypot(best.x-state.x,best.y-state.y)?s:best);
   ui("district").textContent=nearest.name;
   ui("speed").textContent=state.v.toFixed(1);

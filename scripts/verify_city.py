@@ -89,6 +89,17 @@ window.addEventListener("load",async()=>{
        !events.some(e=>e.type==="waypoint_arrived"&&!e.adjusted))throw Error("tower detour "+mode);
   }
   ui("reset").click();
+  ui("tripMode").value="run";
+  waypoint={x:62,y:-3};previewTrip();ui("pilot").click();step(60);
+  if(ui("roadblock").hidden)throw Error("missing roadblock control");
+  ui("roadblock").click();step(8);instruments();pose();view(1/60);renderFrame();
+  if(!scene.getObjectByName("City roadblock")?.visible||
+     !events.some(e=>e.type==="city_plan"&&e.reason==="obstacle"))throw Error("stale obstacle map");
+  step(1200);
+  if(piloting||state.collisions||!events.some(e=>e.type==="waypoint_arrived"))throw Error("roadblock detour");
+  ui("roadblock").click();
+  if(scene.getObjectByName("City roadblock").visible)throw Error("roadblock removal");
+  ui("reset").click();
   ui("pause").click();
   if(!state.paused)throw Error("pause");
   ui("pause").click();
@@ -101,6 +112,49 @@ window.addEventListener("load",async()=>{
   }
   openWorkspace("rescue");
   if(!rescue.enabled||faults.LF||ui("rate").value!=="1")throw Error("rescue entry");
+  ui("openGPS").click();
+  for(const [id,value] of Object.entries({BaseLat:0,BaseLon:179.5,TargetLat:0,TargetLon:-179.5}))
+    ui("gps"+id).value=value;
+  ui("gpsApply").click();
+  const reference=rescue.report().gps_reference;
+  if(!reference||Math.abs(reference.distance_m-111195)>2||Math.abs(reference.bearing_deg-90)>.01||
+     !ui("gpsPosition").textContent.includes("179.50000"))throw Error("GPS reference");
+  ui("close").click();ui("motorStatus").click();ui("testRecovery").click();
+  const paired=rescue.report().recovery.rows;
+  if(paired[0].returned||!paired[1].returned)throw Error("motor recovery comparison");
+  ui("close").click();ui("openTolerance").click();
+  ui("testTolerance").click();
+  if(ui("trialRows").children.length!==5||ui("report").disabled||rescue.report().result!=="ready")
+    throw Error("comparison UI");
+  ui("close").click();ui("launch").click();step(300);instruments();
+  pose();view(1/60);renderFrame();
+  if(rescue.report().replans!==1||!ui("missionType").disabled||rescue.report().payload!=="onboard")
+    throw Error("delivery detour");
+  step(2000);instruments();pose();view(1/60);renderFrame();
+  const trip=rescue.report();
+  if(trip.result!=="returned"||trip.payload!=="delivered"||!trip.droppedAt||trip.minGap<=0||
+     trip.neural.live!==110||trip.comparison.rows[1].returned||!trip.comparison.rows[4].returned||
+     trip.rotors.length!==6||Math.abs(trip.rotors[1].health-.45)>.01||fly.visible||
+     !trip.events.some(e=>e.motor===2&&e.time_s>6)||
+     Object.keys(trip.gps_reference).some(k=>/lat|lon/i.test(k)))throw Error("delivery outcome");
+  ui("openGPS").click();ui("gpsClear").click();ui("close").click();
+  if(rescue.report().gps_reference)throw Error("GPS clearing");
+  ui("reset").click();ui("launch").click();step(340);ui("launch").click();step(1500);instruments();
+  if(rescue.report().result!=="recalled"||rescue.report().payload!=="onboard")throw Error("supply recall");
+  for(const mode of ["quad","flapping","plane","delivery"]){
+    ui("reset").click();ui("missionType").value=mode;ui("missionType").onchange();
+    ui("launch").click();step(450);instruments();pose();view(1/60);renderFrame();
+    if(renderer.getContext().getError()!==0)throw Error("renderer "+mode);
+    if(mode!=="delivery"){
+      ui("motorStatus").click();instruments();
+      if(!ui("motorBars").querySelector(".weak"))throw Error("damage not detected "+mode);
+      ui("close").click();
+    }
+    step(2300);instruments();
+    const landed=rescue.report();
+    if(landed.result!=="returned"||!landed.droppedAt)throw Error(mode+" "+landed.result+" "+landed.reason);
+  }
+  ui("reset").click();ui("missionType").value="survey";ui("missionType").onchange();
   ui("map").parentElement.click();
   if(!ui("drawer").open||ui("routePlan").hidden)throw Error("rescue map");
   ui("resumeMap").click();

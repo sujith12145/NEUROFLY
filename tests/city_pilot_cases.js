@@ -62,7 +62,10 @@ function follow(x,y,{seconds=20,adjusted=false,hz=60,mode,contacts=0}={}){
   assert.equal(arrival.adjusted,adjusted,context);
   const goal=adjusted?arrival.goal:{x,y};
   assert.ok(Math.hypot(state.x-goal.x,state.y-goal.y)<1,context);
-  assert.equal(state.v,0,context);
+  // Arrival releases the pilot. During the final integration interval a
+  // hovering fly starts to drift with the wind just like manual flight.
+  const drift=state.mode==="fly"?Math.abs(+ui("wind").value)*(1-Math.exp(-5/hz)):0;
+  assert.ok(Math.abs(state.v-drift)<1e-8,context);
   assert.equal(state.collisions,hits+contacts,context);
   return peak;
 }
@@ -146,11 +149,104 @@ for(let i=0;i<foodStops.length;i++){
   assert.ok(state.z<=citySurfaceAt(state.x,state.y,state.z)+.01);
 }
 
-// Damage must still affect real drive and eventually produce a useful stop.
+// Inject a roadblock through the same button as the live demo. It should
+// enter all three representations and remain removable after arrival.
+const originalCount=obstacles.length;
+for(const mode of ["walk","run","fly"]){
+  ui("reset").click();
+  clickPoint(62,-3,mode);
+  for(let i=0;i<60;i++)move(1/60);
+  assert.ok(!ui("roadblock").hidden);
+  ui("roadblock").click();
+  assert.equal(events.at(-1).type,"city_roadblock_added");
+  const block=events.at(-1).bounds;
+  const gap=Math.hypot(block[0]-state.x,block[1]-state.y);
+  assert.ok(gap>=12&&gap<=20.001);
+  assert.ok(cityClearance(block[0],block[1],0).wall);
+  const model=scene.getObjectByName("City roadblock");
+  assert.ok(model.visible&&model.position.x===block[0]&&model.position.y===block[1]);
+  drawMap(true);drawMap(false);
+  for(let i=0;i<60*25&&piloting;i++)move(1/60);
+  assert.ok(events.some(e=>e.type==="city_plan"&&e.reason==="obstacle"));
+  assert.ok(events.some(e=>e.type==="waypoint_arrived"&&!e.adjusted));
+  assert.equal(state.collisions,0);
+  assert.ok(!ui("roadblock").hidden);
+  // A subsequent, unrelated scenario prop must survive removal.
+  const other=[28,-48,4,4,22];
+  obstacles.push(other);
+  ui("roadblock").click();
+  assert.equal(events.at(-1).type,"city_roadblock_removed");
+  assert.ok(!model.visible&&ui("roadblock").hidden);
+  assert.equal(obstacles.pop(),other);
+  assert.equal(obstacles.length,originalCount);
+}
+ui("reset").click();
+clickPoint(10,1,"walk");
+ui("roadblock").click();
+assert.equal(obstacles.length,originalCount+1);
+ui("reset").click();
+assert.equal(obstacles.length,originalCount);
+clickPoint(-6,-3,"walk");
+ui("roadblock").click();
+assert.equal(obstacles.length,originalCount,"a short trip must keep its destination clear");
+ui("reset").click();
+
+// Add an unmapped block to the road one second after departure. Previously
+// the cached grid chose the same blocked segment on all five attempts.
+for(const mode of ["walk","run","fly"]){
+  ui("reset").click();
+  clickPoint(62,-3,mode);
+  for(let i=0;i<60;i++)move(1/60);
+  const block=[28,-3,4,4,22];
+  obstacles.push(block);
+  let high=0;
+  for(let i=0;i<60*25&&piloting;i++){
+    move(1/60);
+    high=Math.max(high,state.z);
+    assert.ok(state.z>=block[4]||!inside(block,state.x,state.y));
+  }
+  assert.ok(events.some(e=>e.type==="city_plan"&&e.reason==="obstacle"));
+  assert.ok(events.some(e=>e.type==="waypoint_arrived"&&!e.adjusted));
+  assert.equal(state.collisions,0);
+  if(mode==="fly")assert.ok(high>22);
+  obstacles.pop();
+}
+// Editing an existing bound in place and then clearing the road should
+// invalidate the appropriate plan in both directions.
+ui("reset").click();
+const debris=[28,-48,4,4,22];
+obstacles.push(debris);
+clickPoint(62,-3);
+debris[1]=-3;
+for(let i=0;i<12;i++)move(1/60);
+assert.ok(cityPilot.trip.points.length>1);
+obstacles.pop();
+move(1/60);
+assert.equal(cityPilot.trip.points.length,1);
+
+// The same learned steering must account for reduced thrust in wind. Keep
+// the loss active, check the terminal approach, then require a timed recovery.
+for(const wind of [-4,4]){
+  ui("reset").click();
+  ui("target").value="LWing";ui("severity").value=45;ui("duration").value=0;ui("apply").click();
+  ui("wind").value=wind;
+  follow(193,84,{mode:"fly",seconds:45});
+  assert.equal(faults.LWing,.45);
+  assert.ok(events.some(e=>e.type==="city_compensation"&&e.authority===.775));
+}
+ui("reset").click();
+ui("target").value="grip";ui("severity").value=100;ui("duration").value=10;ui("apply").click();
+follow(30,-3,{seconds:25});
+assert.ok(events.some(e=>e.type==="city_drive_loss"));
+assert.ok(events.some(e=>e.type==="city_plan"&&e.reason==="drive_restored"&&e.time_s>=10));
+
+// Permanent actuator loss must stop instead of repeating an identical plan.
 ui("reset").click();
 ui("target").value="grip";ui("severity").value=100;ui("duration").value=0;ui("apply").click();
 clickPoint(30,-3);
 for(let i=0;i<45*60&&piloting;i++)move(1/60);
 assert.equal(state.distance,0);
 assert.ok(!piloting&&events.some(e=>e.type==="waypoint_blocked"),"disabled drive kept retrying");
+assert.equal(events.filter(e=>e.type==="city_plan").length,1);
+assert.ok(cityPilot.issue.includes("traction"));
 console.log("Waypoint checks complete");

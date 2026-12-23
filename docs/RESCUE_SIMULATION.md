@@ -1,5 +1,7 @@
 # Offline valley survey
 
+The viewer starts in **Hex drone** supply mode. Select **Survey fly** in the mission menu before following this survey protocol. The separate [supply and recovery protocol](AID_DELIVERY.md) covers damage observers, GPS references, automatic return and the different flight models.
+
 Kestrel Valley is a fictional flood and landslide exercise. Its purpose is to test a short, map-assisted, out-and-back flight when the browser has no connection. All coordinates and energy values belong to the model. This exercise does not establish the ability to find people, relay emergency messages, navigate an unknown disaster zone, or deploy a physical aircraft.
 
 ## Run the exercise
@@ -20,7 +22,7 @@ For the live dashboard, use `python -m neurofly.dashboard` and visit [Rescue](ht
 4. After a successful landing, select **Return to base**. The simulator plans a fresh route from the actual touchdown location and keeps the remaining energy. The **Report** button saves a local JSON file with the model hashes, geometry, plan events, faults, telemetry and JPEG when captured. No transmission, survivor detection or automatic upload occurs.
 5. To explore failure, change crosswind, select rain, or impair steering or either wing under **Custom faults**. Fault durations count flight time. Reset clears damage and the log, retains the weather and wind, and puts the fly back at base. Reset the wind to zero and choose Clear for the reference run.
 
-## What drives movement
+## What drives movement in Survey fly
 
 - **Terrain** — `rescue_course.js` defines a deterministic height field and cylindrical bounds for rocks, huts and trees. `rescue_scene.js` samples it for the render mesh. The optical ripples move over a fixed flood plane. The distant mountains are scenery beyond the mapped area.
 - **Planning** — A* uses a two-unit grid and checks full line segments against object radii expanded by 3.4 units. A visibility pass removes redundant points. The planner knows exact position and the stored map. It conservatively goes around obstacles at all heights. It can cross water in flight, and water contact ends the trial.

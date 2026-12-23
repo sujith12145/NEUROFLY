@@ -1,5 +1,7 @@
 const cityPlanner=createCityPlanner(),cityPilot=createCityPilot(cityPlanner,createArenaBrain(ASSETS.brain));
 let waypoint=null,piloting=false,preview=null;
+const barrier=createCityBarrier();
+ui("roadblock").onclick=barrier.toggle;
 function previewTrip(){
   const origin={...state,mode:ui("tripMode").value||state.mode};
   preview=waypoint?cityPlanner.plan(origin,waypoint):null;
@@ -12,6 +14,7 @@ function setPilot(active){
   ui("pilot").disabled=!waypoint;
   ui("cancelTrip").disabled=!waypoint;
   ui("routeStatus").hidden=!active;
+  barrier.sync();
   ui("tripMode").disabled=active;
   if(!active)previewTrip();
 }
@@ -31,7 +34,7 @@ function stopPilot(outcome){
   ui("pace").oninput();
   if(outcome==="cancelled"){showNotice("Pilot stopped");return}
   showNotice(outcome==="arrived"?(adjusted?"Reached nearby open ground":(waypoint.name||"Waypoint")+" reached"):
-    "No progress · Check faults, change mode or select another point");
+    cityPilot.issue||"No progress · Check faults, change mode or select another point");
   if(outcome==="arrived")clearTrip();
 }
 ui("routeStatus").onclick=()=>ui("pilot").click();
@@ -94,6 +97,7 @@ function drawMap(full){
   for(let x=-384;x<=384;x+=96)ctx.fillRect(x-5,-280,10,560);
   ctx.fillStyle="#658087";
   for(const [x,y,a,b] of obstacles)ctx.fillRect(x-a,y-b,a*2,b*2);
+  barrier.draw(ctx);
   if(!full){
     ctx.fillStyle="#f4c381";
     for(const [x,y,a,b] of streetLife.vehicleBounds(elapsed))ctx.fillRect(x-a,y-b,a*2,b*2);

@@ -1,6 +1,6 @@
 // Offline inference for the validated healthy Controller.step checkpoint.
 // The arena supplies a planned relative heading, not Flybody camera pixels.
-function createArenaBrain(payload) {
+function createArenaBrain(payload, disabled = null) {
   const {neurons, sensory, motor, encoder, decoder, edges} = payload;
   const period = 0.02; // Navigation.STRIDE * Navigation.DT in seconds
   function dot(weights, values) {
@@ -12,7 +12,7 @@ function createArenaBrain(payload) {
   function controller() {
     const state = new Float64Array(neurons), drive = new Float64Array(neurons);
     const incoming = new Float64Array(neurons), outputs = new Float64Array(motor.length);
-    const model = {turn: 0, pace: 0, activity: 0};
+    const model = {turn: 0, pace: 0, activity: 0, outputs};
     model.reset = () => {
       state.fill(0);
       model.turn = model.pace = model.activity = 0;
@@ -28,7 +28,7 @@ function createArenaBrain(payload) {
           incoming[edge[1]] += edge[2] * state[edge[0]];
         }
         for (let i = 0; i < neurons; i++)
-          state[i] = Math.tanh(drive[i] + incoming[i] + 0.25 * state[i]);
+          state[i] = disabled && disabled[i] ? 0 : Math.tanh(drive[i] + incoming[i] + 0.25 * state[i]);
       }
       for (let i = 0; i < motor.length; i++) outputs[i] = state[motor[i]];
       model.turn = Math.tanh(dot(decoder[0], outputs));
@@ -46,6 +46,9 @@ function createArenaBrain(payload) {
   const direct = controller(), mirror = controller();
   let untilNext = 0;
   return {
+    // Snapshot for preflight decoder calibration. The caller never owns
+    // the network's mutable state arrays.
+    motorSample(){return direct.outputs.slice()},
     reset() {
       direct.reset();
       mirror.reset();

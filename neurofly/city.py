@@ -22,6 +22,11 @@ def build_arena(research_url):
                          ("DETAIL","detail.js"),("OPTICS","optics.js"),("MAP","map.js"),
                          ("DYNAMICS","dynamics.js"),("BRAIN","brain.js"),
                          ("PATH","city_path.js"),("TRAFFIC","city_traffic.js"),("PILOT","city_pilot.js"),
+                         ("BARRIER","city_barrier.js"),("TOLERANCE","tolerance.js"),
+                         ("GPS","gps.js"),("GPS_PANEL","gps_panel.html"),("GPS_CSS","gps.css"),
+                         ("AID","aid_scene.js"),("SUPPLY_CSS","supply.css"),
+                         ("ROTORS","rotor_model.js"),("DRONE","drone_scene.js"),
+                         ("WINGS","wing_model.js"),("PLANE","plane_flight.js"),("AIRCRAFT","plane_scene.js"),
                          ("COURSE","rescue_course.js"),("FLIGHT","rescue_flight.js"),
                          ("VALLEY","rescue_scene.js"),("MISSION","rescue_ui.js"),
                          ("RESCUESTYLES","rescue.css")):

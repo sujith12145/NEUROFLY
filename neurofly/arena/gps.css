@@ -1,0 +1,18 @@
+#gpsPlan fieldset{min-width:0;border:0;padding:0;margin:15px 0}
+#gpsPlan legend{padding:0;font-weight:600;color:#f5fbff}
+#gpsPlan label{margin:6px 0 0;min-width:0}
+#gpsPlan .gpsPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#gpsPlan input{display:block;width:100%;margin-top:5px;padding:9px;border-radius:8px;border:1px solid var(--stroke);background:#19292e;color:white;font-size:14px;font-variant-numeric:tabular-nums}
+#gpsPlan input::placeholder{color:#94abb1}
+#gpsPlan #gpsLocate,#gpsPlan #gpsParse{width:100%;margin-top:9px;font-size:13px;padding:8px}
+#gpsPlan p{font-size:12px;margin:8px 0}
+#gpsPlan details{font-size:13px;margin-top:10px}
+#gpsPlan summary{color:var(--aqua);cursor:pointer}
+#gpsPlan #gpsSource{color:var(--aqua)}
+#gpsPlan #gpsMessage{color:#ffce8d}
+#gpsMetrics{display:grid;grid-template-columns:50px 1fr 1fr;column-gap:10px;align-items:center;margin:12px 0;padding:12px;border-radius:13px;background:#172e33;font-size:11px;color:var(--soft)}
+#gpsMetrics strong{display:block;color:var(--aqua);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+#gpsMetrics div:last-child{grid-column:1/-1;border-top:1px solid var(--stroke);margin-top:9px;padding-top:9px}
+#gpsPlan .gpsBearing{position:relative;width:48px;height:48px;border-radius:50%;border:1px solid #80efd46b;background:#102327;text-align:center;line-height:11px;font-size:9px;color:white}
+#gpsNeedle{position:absolute;inset:11px 19px;background:linear-gradient(var(--aqua) 50%,#567d80 50%);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);transform:rotate(var(--azimuth,0deg))}
+@media(max-width:430px){#gpsPlan input{font-size:16px}#gpsMetrics strong{font-size:13px}}

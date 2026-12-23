@@ -42,6 +42,18 @@ function cityDrag(v,terminal,rate,dt){
   return [v+change,terminal*dt-change/rate];
 }
 
+// Available command authority, shared by the pilot and the physics step.
+// Compensation can change actuator commands, never these physical limits.
+function cityAuthority(damage){
+  const ability=key=>1-(damage[key]||0);
+  const left=(ability("LF")+ability("LM")+ability("LH"))/3;
+  const right=(ability("RF")+ability("RM")+ability("RH"))/3;
+  const wl=ability("LWing"),wr=ability("RWing");
+  const grip=ability("grip");
+  return {traction:grip*(left+right)/2,wings:(wl+wr)/2,steer:ability("steer"),
+    groundBias:(right-left)*.9*grip,airBias:(wr-wl)*1.4};
+}
+
 function integrate(subject,damage,dt,throttle,wind,turn,climb,time,landing=false){
   // Limit relative travel per collision test even in a coarse offline trial.
   const steps=Math.ceil(dt*60);
@@ -57,15 +69,11 @@ function cityStep(s,damage,dt,throttle,wind,turn,climb,time,landing){
   const start=cityClearance(s.x,s.y,s.z,vehicles);
   const grounded=s.z<=start.floor;
   const flying=s.mode==="fly",power=clamp(throttle/100,0,1);
-  const ability=key=>1-(damage[key]||0);
-  const left=(ability("LF")+ability("LM")+ability("LH"))/3;
-  const right=(ability("RF")+ability("RM")+ability("RH"))/3;
-  const wl=ability("LWing"),wr=ability("RWing"),wings=(wl+wr)/2;
-  const grip=start.water?0:ability("grip");
-  const traction=grip*(left+right)/2;
-  const yaw=turn*2.4*ability("steer");
-  const steering=grounded?(flying?0:yaw*traction+(right-left)*.9*power*grip):
-    yaw*wings+(wr-wl)*1.4;
+  const motor=cityAuthority(damage),wings=motor.wings;
+  const traction=start.water?0:motor.traction;
+  const yaw=turn*2.4*motor.steer;
+  const steering=grounded?(flying||start.water?0:yaw*traction+motor.groundBias*power):
+    yaw*wings+motor.airBias;
   s.heading+=steering*dt;
   s.bank=mix(s.bank,grounded?0:clamp(-.19*steering,-.55,.55),1-Math.exp(-7*dt));
 
