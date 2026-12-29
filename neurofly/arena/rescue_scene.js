@@ -45,12 +45,50 @@ function createRescueScene(course){
     const value=clamp(120+70*n(8)+47*n(32)+59*n(64)+65*(random()-.5),0,255);
     bytes.set([value,value,value,255],4*(x+fine*y));
   }
-  const grit=new T.DataTexture(bytes,fine,fine);
-  grit.wrapS=grit.wrapT=T.RepeatWrapping;
-  grit.generateMipmaps=true;
-  grit.magFilter=T.LinearFilter;
-  grit.minFilter=T.LinearMipmapLinearFilter;
-  grit.needsUpdate=true;
+  // Linear data textures, generated once when opening the valley. Use wrapped
+  // height derivatives to keep the normal map continuous at the tile edges.
+  function tile(data){
+    const map=new T.DataTexture(data,fine,fine);
+    map.wrapS=map.wrapT=T.RepeatWrapping;
+    map.generateMipmaps=true;map.magFilter=T.LinearFilter;
+    map.minFilter=T.LinearMipmapLinearFilter;
+    map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    map.needsUpdate=true;
+    return map;
+  }
+  const grit=tile(bytes);
+  function relief(profile,strength){
+    const height=new Float32Array(fine*fine);
+    const albedo=new Uint8Array(bytes.length),normal=new Uint8Array(bytes.length);
+    const roughness=new Uint8Array(bytes.length);
+    for(let y=0;y<fine;y++)for(let x=0;x<fine;x++){
+      const i=x+fine*y;
+      const [h,tone,rough]=profile(x/fine,y/fine,bytes[i*4]/255);
+      height[i]=h;
+      const value=clamp(255*tone,0,255);
+      albedo.set([value,value,value,255],i*4);
+      roughness.set([0,clamp(255*rough,0,255),0,255],i*4);
+    }
+    const at=(x,y)=>height[(x&(fine-1))+fine*(y&(fine-1))];
+    for(let y=0;y<fine;y++)for(let x=0;x<fine;x++){
+      const dx=strength*(at(x-1,y)-at(x+1,y)),dy=strength*(at(x,y-1)-at(x,y+1));
+      const s=127/Math.hypot(dx,dy,1);
+      normal.set([128+s*dx,128+s*dy,128+s,255],4*(x+fine*y));
+    }
+    return {map:tile(albedo),normalMap:tile(normal),roughnessMap:tile(roughness),roughness:1};
+  }
+  const gravel=relief((u,v,n)=>[n,n,.64+.35*n],1.45);
+  const shale=relief((u,v,n)=>{
+    const warp=noise(u*4,v*4,4)+.25*noise(u*16,v*16,16);
+    const seam=smoothstep(Math.abs(Math.sin(tau*(v*6+u+warp))),0,.31);
+    const layer=noise(u*8,v*32,8);
+    return [.42*n+.32*layer+.14*seam,.42*n+.31*layer+.29*seam,.93-.24*layer];
+  },1.7);
+  const grain=relief((u,v,n)=>{
+    const warp=noise(4*u,4*v,4)+.1*noise(16*u,16*v,16);
+    const ring=Math.sin(tau*(v*13+warp));
+    return [.2*n+.08*ring,.57+.31*n+.11*ring,.8+.08*ring];
+  },.84);
 
   function landscape(x,y){
     const dx=Math.max(0,Math.abs(x)-halfX),dy=Math.max(0,Math.abs(y)-halfY);
@@ -107,12 +145,17 @@ function createRescueScene(course){
     color.lerp(snow,smoothstep(z+variation*8,37,49)*smoothstep(up,.35,.82));
     const edge=Math.abs(y-road(x)+.28*(variation-.5)),dry=smoothstep(z-water,.08,.65);
     const path=(1-smoothstep(edge,1.45,2.35))*dry*(1-smoothstep(Math.abs(x),halfX-3,halfX+2));
-    color.lerp(track,path*(.60+.40*smoothstep(edge,.3,.87)));
+    // Parallel tire tracks and dark sediment on the flood line, baked into
+    // the ground colors so the visual detailing never changes its elevation.
+    const rut=1-smoothstep(Math.abs(edge-.86),.11,.49);
+    color.lerp(track,path*(.58+.42*rut));
+    color.multiplyScalar(1-.17*path*rut-.23*(1-smoothstep(z-water,0,.52)));
     color.multiplyScalar((.6+.5*detail+.18*variation)*shadow[i]);
     colors.setXYZ(i,color.r,color.g,color.b);
   }
   terrain.setAttribute("color",colors);
-  mesh(terrain,material({map:grit,bumpMap:grit,bumpScale:.09,vertexColors:true}));
+  const terrainSurface=material({...gravel,vertexColors:true});
+  mesh(terrain,terrainSurface);
 
   // Cross two independently drifting ripple fields. Only this optical
   // surface moves. The collision plane stays at the mapped flood level.
@@ -123,10 +166,7 @@ function createRescueScene(course){
     const dx=ripples(x+1,y)-ripples(x-1,y),dy=ripples(x,y+1)-ripples(x,y-1);
     waves.set([clamp(128-310*dx,0,255),clamp(128-470*dy,0,255),250,255],4*(x+fine*y));
   }
-  const normals=new T.DataTexture(waves,fine,fine);
-  normals.wrapS=normals.wrapT=T.RepeatWrapping;
-  normals.magFilter=T.LinearFilter;normals.minFilter=T.LinearMipmapLinearFilter;
-  normals.generateMipmaps=true;normals.needsUpdate=true;normals.repeat.set(8,9);
+  const normals=tile(waves);normals.repeat.set(8,9);
   const current=grit.clone();current.repeat.set(14,5);
   const river=new T.PlaneGeometry(halfX*2,halfY*2+14,200,128);
   const vertices=river.attributes.position;
@@ -139,13 +179,18 @@ function createRescueScene(course){
     riverColors.setXYZ(i,color.r,color.g,color.b);
   }
   river.setAttribute("color",riverColors);
-  mesh(river,material({vertexColors:true,map:current,normalMap:normals,normalScale:new T.Vector2(.83,.84),
-    metalness:.26,roughness:.24,envMapIntensity:.93})).position.z=water;
+  const riverMesh=mesh(river,material({vertexColors:true,map:current,normalMap:normals,
+    normalScale:new T.Vector2(.83,.84),metalness:.14,roughness:.21,envMapIntensity:.93}));
+  riverMesh.name="valleyRiver";
+  riverMesh.position.z=water;
 
-  const matte=material({map:grit,bumpMap:grit,bumpScale:.03}),boxShape=new T.BoxGeometry();
+  const matte=material(grain),boxShape=new T.BoxGeometry();
   const timber=(color,...args)=>scatter(boxShape,matte,color,...args);
+  const flashing=new T.BoxGeometry();
+  const steel=material({map:grit,metalness:.61,roughness:.47,roughnessMap:gravel.roughnessMap,envMapIntensity:.84});
+  const panel=(color,...args)=>scatter(flashing,steel,color,...args);
   const windowShape=new T.BoxGeometry();
-  const windowGlass=material({emissive:0xffae4b,emissiveIntensity:.48,roughness:.32});
+  const windowGlass=material({emissive:0xffab45,emissiveIntensity:.55,metalness:.14,roughness:.22});
   function lodge(x,y,z,r,h){
     const w=1.4*r,d=1.08*r,eave=.72*h,peak=.25*h;
     const siding=0xc89462,frame=0x604134,shingles=random()>.5?0x903921:0x3d5159;
@@ -162,6 +207,17 @@ function createRescueScene(course){
         timber(frame,face,y,z+eave+peak*(i+.5)/10,.15,d*(1-i*.1),peak/10+.005);
       }
       timber(frame,face,y,z+eave*.48,.14,.88,eave*.83);
+      // Recessed plank doors, metal hinges and a screened attic vent.
+      for(let i=-2;i<=2;i++){
+        timber(0x986339,face+side*.074,y+i*.15,z+eave*.383,.032,.142,eave*.69);
+      }
+      for(const t of [.14,.61]){
+        panel(0x393532,face+side*.098,y-.21,z+eave*t,.024,.32,.056);
+      }
+      panel(0xe2a157,face+side*.101,y+.27,z+eave*.34,.065,.056,.135);
+      for(let i=0;i<4;i++){
+        panel(0x394247,face+side*.085,y,z+eave+.37+i*.08,.045,.65,.053);
+      }
       for(const end of [-1,1]){
         timber(frame,face,y+end*d*.48,z+eave/2,.18,.19,eave);
       }
@@ -173,19 +229,28 @@ function createRescueScene(course){
         timber(frame,a,wall+.13*side,b,.065,.06,1.22);
         timber(frame,a,wall+.13*side,b-.63,1.22,.26,.09);
         timber(frame,a,wall+.13*side,b,.91,.06,.075);
+        timber(0xead5ae,a,wall+.11*side,b+.65,1.16,.19,.08);
+        for(const end of [-1,1]){
+          timber(0xead5ae,a+end*.491,wall+.12*side,b,.082,.11,1.24);
+        }
       }
       const pitch=-side*Math.atan2(peak,d*.5),length=Math.hypot(peak,d*.5);
       const roofY=y+side*.278*d,roofZ=z+eave+.46*peak;
-      timber(shingles,x,roofY,roofZ,w*1.1,length*1.14,.13,0,pitch);
+      panel(shingles,x,roofY,roofZ,w*1.1,length*1.14,.13,0,pitch);
       for(let i=-6;i<=6;i++){
-        timber(shingles,x+i*w*.086,roofY,roofZ+.09,.046,length*1.11,.065,0,pitch);
+        panel(shingles,x+i*w*.086,roofY,roofZ+.09,.046,length*1.11,.065,0,pitch);
       }
+      panel(0x42484c,x,y+side*.56*d,z+eave-.19,w*1.08,.14,.13);
+      panel(0x575c5e,x+side*w*.47,y+side*.526*d,z+eave*.475,.09,.1,eave*.93);
     }
-    timber(0x473d36,x,y,z+h-.08,1.1*w,.17,.15);
+    panel(0x473d36,x,y,z+h-.08,1.1*w,.17,.15);
+    const stackX=x-w*.31,stackY=y+d*.267;
+    timber(0x533932,stackX,stackY,z+h*.91,.42,.46,h*.135);
+    panel(0x403732,stackX,stackY,z+h*.986,.54,.57,h*.024);
   }
   // Perturb shared vertex positions coherently to avoid open seams. Flatten
   // broad faces and retain hard edges on the dislodged rock.
-  const rockSurface=material({map:grit,bumpMap:grit,bumpScale:.065});
+  const rockSurface=material(shale);
   const rocks=Array.from({length:4},(_,k)=>{
     const shape=new T.IcosahedronGeometry(1,2);
     const p=shape.attributes.position;
@@ -255,6 +320,15 @@ function createRescueScene(course){
     if(kind==="rock"){
       scatter(pick(rocks),rockSurface,pick([0x81746b,0x8b7c63,0x634c40,0x534f4d]),
         x,y,z+h*.39,r,r,h*.78,random()*tau);
+      // Broken slabs protrude from the foot of each large formation. Their
+      // radius plus the distance to the parent center never exceeds r.
+      if(r>2)for(let i=0;i<17;i++){
+        const theta=2.4*i+x*.54,dist=.57+.31*noise(x+i,y-i);
+        const span=(1-dist)*r,depth=.34+.56*noise(y+i,x);
+        scatter(rocks[i%4],rockSurface,i%3?0x645548:0x958779,
+          x+r*dist*Math.cos(theta),y+r*dist*Math.sin(theta),z+.09*h,
+          span,span*depth,h*(1-dist)*.86,theta);
+      }
     }
   }
   // A distant treeline masks the transition to the alpine slopes.
@@ -266,14 +340,16 @@ function createRescueScene(course){
     scatter(trunk,matte,0x594438,x,y,z+.37*h,r,r,1.23*h);
     scatter(branches,firSurface,pick(firColors),x,y,z-.22*h,r*1.33,r*1.33,h*1.14,random()*tau);
   }
-  const blades=new T.BufferGeometry(),grassPoints=[];
+  const blades=new T.BufferGeometry(),grassPoints=[],grassColors=[];
   for(let i=0;i<11;i++){
     const a=random()*tau,x=Math.sin(a),y=Math.cos(a),s=.35+.6*random();
     grassPoints.push(x*.26,y*.26,-.12,x*.26+.17*y,y*.26-.17*x,-.12,x*.76,y*.76,s);
+    grassColors.push(.31,.39,.28,.43,.45,.34,1.19,1.12,.93);
   }
   blades.setAttribute("position",new T.Float32BufferAttribute(grassPoints,3));
+  blades.setAttribute("color",new T.Float32BufferAttribute(grassColors,3));
   blades.computeVertexNormals();
-  const grassSurface=material({side:T.DoubleSide});
+  const grassSurface=material({side:T.DoubleSide,vertexColors:true});
   for(let i=0;i<4600;i++){
     const x=(random()-.5)*halfX*2,y=road(x)+(random()-.5)*(i%2?14:56);
     if(Math.abs(y-road(x))<2||Math.hypot(x-start.x,y-start.y)<3.3||
@@ -283,22 +359,26 @@ function createRescueScene(course){
     scatter(blades,grassSurface,pick([0x696635,0x868639,0xbb9a55,0x667535]),
       x,y,z,s,s,s,random()*tau);
   }
-  for(const [geometry,{surface,items}] of instances){
-    const batch=new T.InstancedMesh(geometry,surface,items.length);
-    items.forEach(([matrix,tint],i)=>{batch.setMatrixAt(i,matrix);batch.setColorAt(i,tint)});
-    batch.castShadow=geometry!==blades;
-    batch.receiveShadow=true;
-    group.add(batch);
-  }
-
   // Ground markings stay flush with the two flat pads. The light column is
   // a waypoint overlay and carries no collision geometry.
-  const lamps=[];
+  const lamps=[],decks=[];
+  const fastener=new T.CylinderGeometry(.76,1,1,8).rotateX(Math.PI/2);
   function landingPad({x,y},radius,hex,label){
     const z=ground(x,y);
     const paint=paintedTexture(768,768,ctx=>{
       ctx.translate(384,384);
       ctx.fillStyle="#263137";ctx.fillRect(-384,-384,768,768);
+      // Panel joints under the paint. Edge plates have shallow bevels and
+      // recessed bolts so even low camera angles keep a clear landing area.
+      ctx.save();
+      for(let i=0;i<16;i++){
+        ctx.rotate(tau/16);
+        ctx.fillStyle=i%2?"#303b40":"#2b353b";
+        ctx.beginPath();ctx.arc(0,0,372,0,tau/16);ctx.arc(0,0,238,tau/16,0,true);ctx.fill();
+        ctx.fillStyle="#141d22";ctx.fillRect(240,-2,128,4);
+        ctx.fillStyle="#556266";ctx.fillRect(240,2,128,1);
+      }
+      ctx.restore();
       function ring(r,width,ink,pattern=[]){
         ctx.strokeStyle=ink;ctx.lineWidth=width;ctx.setLineDash(pattern);
         ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.stroke();
@@ -327,16 +407,31 @@ function createRescueScene(course){
       ctx.fillStyle="rgba(30,32,30,.3)";
       for(let i=0;i<16000;i++)ctx.fillRect(768*random()-384,768*random()-384,1+random()*4,1.8);
     });
-    const disk=mesh(new T.CircleGeometry(radius,80),material({map:paint,bumpMap:grit,bumpScale:.023}));
+    const deck=material({map:paint,normalMap:gravel.normalMap,normalScale:new T.Vector2(.24,.24),
+      roughnessMap:gravel.roughnessMap,roughness:.79,metalness:.27});
+    decks.push(deck);
+    const disk=mesh(new T.CircleGeometry(radius,96),deck);
     disk.position.set(x,y,z+.006);
     disk.rotation.z=Math.atan2(target.y-start.y,target.x-start.x)-Math.PI/2;
-    const lamp=material({color:hex,emissive:hex});
+    for(let i=0;i<32;i++){
+      const a=disk.rotation.z+tau*(i+.23)/32;
+      scatter(fastener,steel,0x9ba5a9,x+radius*.785*Math.cos(a),y+radius*.785*Math.sin(a),
+        z+.006,.046,.046,.012,a);
+    }
+    const lamp=material({color:hex,emissive:hex,roughness:.32});
     lamps.push(lamp);
     const ring=mesh(new T.RingGeometry(radius*.956,radius*.971,80),lamp);
     ring.position.set(x,y,z+.009);
   }
   landingPad(start,3,"#ff9e42","BASE");
   landingPad(target,4,"#53ffdc","02");
+  for(const [geometry,{surface,items}] of instances){
+    const batch=new T.InstancedMesh(geometry,surface,items.length);
+    items.forEach(([matrix,tint],i)=>{batch.setMatrixAt(i,matrix);batch.setColorAt(i,tint)});
+    batch.castShadow=geometry!==blades&&geometry!==fastener;
+    batch.receiveShadow=true;
+    group.add(batch);
+  }
   const shaft=new T.CylinderGeometry(.19,1.6,24,36,1,true).rotateX(Math.PI/2);
   const fade=[];
   for(let i=0;i<shaft.attributes.position.count;i++){
@@ -349,11 +444,19 @@ function createRescueScene(course){
   }));
   locator.position.set(target.x,target.y,ground(target.x,target.y)+12);
   group.add(locator);
+  const lightControl=ui("light"),weatherControl=ui("weather");
   return {group,update(timeSeconds){
     const pulse=.5+.5*Math.sin(timeSeconds*3.6);
+    const wet=weatherControl.value==="Rain",evening=lightControl.selectedIndex>=2;
+    terrainSurface.roughness=wet?.59:1;
+    terrainSurface.color.setScalar(wet?.78:1);
+    steel.roughness=wet?.23:.47;
+    rockSurface.roughness=wet?.61:1;
+    windowGlass.emissiveIntensity=evening?2.7:.55;
+    for(const deck of decks)deck.roughness=wet?.32:.79;
     current.offset.y=(timeSeconds*.13)%1;
     normals.offset.set(.015*Math.sin(timeSeconds*.7),(timeSeconds*.24)%1);
-    for(const lamp of lamps)lamp.emissiveIntensity=.75+1.4*pulse;
+    for(const lamp of lamps)lamp.emissiveIntensity=(evening?1.6:.75)+1.4*pulse;
     locator.material.opacity=.12+.16*pulse;
   }};
 }

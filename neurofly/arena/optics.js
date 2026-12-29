@@ -27,6 +27,9 @@ scene.add(skydome);
 const rimLight=new T.DirectionalLight(0xffddaf,1.8);
 rimLight.position.set(-7,5,4);
 scene.add(rimLight);
+// A small camera-side fill keeps the subject readable against dark wet asphalt.
+const fillLight=new T.PointLight(0xffe5c7,0,8,2);
+scene.add(fillLight);
 const contactMap=paintedTexture(128,128,(ctx)=>{
   const grad=ctx.createRadialGradient(64,64,0,64,64,64);
   grad.addColorStop(0,"rgba(0,0,0,.83)");grad.addColorStop(.55,"rgba(0,0,0,.34)");grad.addColorStop(1,"rgba(0,0,0,0)");
@@ -37,13 +40,59 @@ const contact=new T.Mesh(new T.PlaneGeometry(3.8,2.6),new T.MeshBasicMaterial({
 }));
 scene.add(contact);
 
-const droplets=Array.from({length:1100},()=>[rand()*25-12.5,rand()*25-12.5,rand()*15]);
-const streaks=new T.BufferGeometry();
-streaks.setAttribute("position",new T.BufferAttribute(new Float32Array(droplets.length*6),3));
-const rain=new T.LineSegments(streaks,new T.LineBasicMaterial({color:0xc3e3ff,transparent:true,opacity:.4,depthWrite:false}));
-rain.frustumCulled=false;
+// Tile the streaks in world space so the rain does not move with the fly.
+// Their density is purely visual. The weather selector still drives flight dynamics.
+function rainField(){
+  let seed=991;
+  const roll=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+  const count=5200,points=new Float32Array(count*6),tail=new Float32Array(count*2);
+  for(let i=0;i<count;i++){
+    const origin=[roll()*32,roll()*32,roll()*22];
+    points.set(origin,6*i);points.set(origin,6*i+3);
+    tail[i*2+1]=.18+roll()*.31;
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.BufferAttribute(points,3));
+  geometry.setAttribute('tail',new T.BufferAttribute(tail,1));
+  const material=new T.ShaderMaterial({
+    uniforms:{clock:{value:0},gust:{value:0},opacity:{value:0}},
+    transparent:true,depthWrite:false,
+    vertexShader:`
+      uniform float clock,gust,opacity;attribute float tail;varying float alpha;
+      void main(){
+        vec3 span=vec3(32.,32.,22.);
+        vec3 motion=vec3(-.054,.047*gust,-1.);
+        float speed=13.+5.*fract(position.x);
+        vec3 local=mod(position+motion*clock*speed-cameraPosition+.5*span,span)-.5*span;
+        float dist=length(local);
+        alpha=opacity*smoothstep(.9,3.8,dist)*(1.-smoothstep(10.,16.,dist))*(tail==0.?1.:.17);
+        gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+local-motion*tail,1.);
+      }`,
+    fragmentShader:`
+      varying float alpha;
+      void main(){
+        gl_FragColor=vec4(.62,.79,1.,alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  const obj=new T.LineSegments(geometry,material);
+  obj.frustumCulled=false;
+  return obj;
+}
+const rain=rainField();
 scene.add(rain);
 
+/*REFLECTIONS*/
+/*ATMOSPHERE*/
+
+const hdrAvailable=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float');
+const filmTarget=hdrAvailable?new T.WebGLRenderTarget(1,1,{
+  depthTexture:new T.DepthTexture(1,1),type:T.HalfFloatType
+}):null;
+const planar=filmTarget?makePlanarPass():null;
+const atmosphere=filmTarget?makeAtmosphere(filmTarget):null;
+let volumeDensity=0;
 function weather(){
   const i=ui("light").selectedIndex;
   const climate=ui("weather").value;
@@ -51,12 +100,13 @@ function weather(){
   rain.visible=wet;
   const sky=skydome.material.uniforms;
   sun.intensity=[3.4,3.1,1.4,.64][i]*(clear?1:.39);
-  hemi.intensity=[1.45,1.94,1.32,.91][i];
+  hemi.intensity=[1.45,1.83,1.42,1.05][i];
   sun.color.setHex([0xffdfa8,0xfff7df,0xffac85,0x90adff][i]);
   hemi.color.setHex([0xfff5e5,0xe4f8ff,0x9dc0ff,0x7da7ea][i]);
-  rimLight.intensity=clear?[2.5,1.75,2.3,1.52][i]:.64;
+  rimLight.intensity=clear?[2.5,1.75,2.3,1.52][i]:[.72,.72,1.15,1.4][i];
+  fillLight.intensity=[0,0,6,12][i];
   rimLight.color.setHex(i>1?0x8db4fc:0xffdfaf);
-  renderer.toneMappingExposure=[1.05,1.08,.86,.62][i];
+  renderer.toneMappingExposure=[1.04,1.04,.94,.82][i];
   sky.horizon.value.setHex([0xffdeac,0xd7efff,0xffb59b,0x354567][i]);
   sky.zenith.value.setHex([0x5fa5d2,0x368acc,0x294882,0x07152f][i]);
   if(!clear)sky.zenith.value.lerp(new T.Color(0x87939d),.65);
@@ -65,88 +115,59 @@ function weather(){
   if(!clear)scene.fog.color.lerp(new T.Color(i>1?0x455069:0x98acb6),.66);
   scene.fog.density=climate==="Fog"?.053:wet?.029:clear?.013:.019;
   if(document.body.classList.contains("rescue"))scene.fog.density*=clear?.48:.68;
-  pavement.roughness=wet?.21:.79;
-  pavement.color.setHex(wet?0x6a737e:0x9faab0);
-  lit.emissive.setHex(i>=2?0xffb44d:0x432c15);
-  lit.emissiveIntensity=i===3?2.3:1;
-  ui("conditions").textContent=clear?ui("light").value:climate;
+  if(document.body.classList.contains("exploring"))scene.fog.density*=clear?.28:.14;
+  const volumetric=filmTarget&&ui('quality').value!=='low'&&ui('mist').checked;
+  volumeDensity=volumetric?scene.fog.density*(clear?.41:.92):0;
+  if(volumetric)scene.fog.density*=.39;
+  pavement.roughness=wet?.245:.84;
+  pavement.color.setHex(wet?0x707e8c:0x9faab0);
+  lit.emissive.setHex(i>=2?0xffad46:0x432c15);
+  lit.emissiveIntensity=i===3?3.1:i===2?1.85:.65;
+  ui('rainControls').hidden=!wet;
+  ui('conditions').textContent=clear?ui('light').value:climate;
 }
-ui("weather").onchange=ui("light").onchange=weather;
-weather();
+function updateEffects(){
+  const active=!!filmTarget&&ui('quality').value!=='low';
+  ui('filmControls').hidden=!active;
+  ui('filmNote').textContent=!filmTarget?'Direct rendering on this device. HDR effects require WebGL 2 and floating-point color buffers.':
+    !active?'Choose Balanced or High detail to enable cinematic effects.':
+    'Look for reflections on water and rainy streets. Choose Rain under Environment for wet roads.';
+  if(!active){planar?.release();atmosphere?.release();filmTarget?.dispose()}
+  else if(!ui('reflect').checked)planar.release();
+  weather();
+}
+ui('weather').onchange=ui('light').onchange=weather;
+ui('mist').onchange=ui('reflect').onchange=updateEffects;
+ui('bloom').oninput=()=>{ui('bloomValue').value=ui('bloom').value+'%'};
+ui('rainVisual').oninput=()=>{ui('rainValue').value=ui('rainVisual').value+'%'};
+updateEffects();
 
-// Single-pass, depth-aware macro lens. In performance mode use direct rendering.
-const filmTarget=renderer.capabilities.isWebGL2&&renderer.extensions.has("EXT_color_buffer_float")?new T.WebGLRenderTarget(1,1,{
-  depthTexture:new T.DepthTexture(1,1),type:T.HalfFloatType
-}):null;
-const film=new T.Scene(), screenCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
-const lens=new T.ShaderMaterial({
-  depthTest:false,depthWrite:false,
-  uniforms:{
-    image:{value:filmTarget?.texture},depth:{value:filmTarget?.depthTexture},
-    near:{value:camera.near},far:{value:camera.far}, focal:{value:5},
-    pixel:{value:new T.Vector2()}, intensity:{value:1}
-  },
-  vertexShader:`varying vec2 sampleUV;
-    void main(){sampleUV=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-  fragmentShader:`
-    varying vec2 sampleUV;
-    uniform sampler2D image,depth;
-    uniform float near,far,focal,intensity;
-    uniform vec2 pixel;
-    void main(){
-      float z=texture2D(depth,sampleUV).x;
-      float distanceZ=near*far/(far-z*(far-near));
-      float blur=smoothstep(1.35,7.5,distanceZ-focal)*intensity;
-      vec3 color=texture2D(image,sampleUV).rgb;
-      if(blur>.035){
-        vec2 p=vec2(0.,1.);
-        for(int i=1;i<=18;i++){
-          p=mat2(-.7374,-.6755,.6755,-.7374)*p;
-          vec2 offset=p*pixel*blur*sqrt(float(i)/18.);
-          color+=texture2D(image,sampleUV+offset).rgb;
-        }
-        color/=19.;
-      }
-      vec2 border=sampleUV-.5;
-      color*=1.04-.48*dot(border,border);
-      gl_FragColor=vec4(color,1.);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`
-});
-film.add(new T.Mesh(new T.PlaneGeometry(2,2),lens));
 function renderFrame(){
   skydome.position.copy(camera.position);
+  fillLight.position.subVectors(camera.position,focus).setLength(2.9).add(focus);
+  fillLight.position.z+=1.25;
   if(rescue.enabled)rescue.update();
   else streetLife.update(elapsed,state);
   const floor=surfaceAt(state.x,state.y,state.z);
   contact.position.set(state.x-.22*Math.cos(state.heading),state.y-.22*Math.sin(state.heading),floor+.009);
   contact.rotation.z=state.heading;
   contact.material.opacity=.8/(1+Math.max(0,state.z-floor)*1.8);
+  const quality=ui('quality').value;
   if(rain.visible){
-    const stream=rain.geometry.attributes.position;
-    const wind=Number(ui("wind").value);
-    rain.position.set(state.x,state.y,state.z-3);
-    droplets.forEach(([x,y,z],i)=>{
-      const h=T.MathUtils.euclideanModulo(z-elapsed*16,15);
-      const drift=y+wind*.024*(15-h);
-      stream.setXYZ(i*2,x,drift,h);
-      stream.setXYZ(i*2+1,x+.03,drift-.006*wind,h+.26);
-    });
-    stream.needsUpdate=true;
+    const amount=+ui('rainVisual').value/100;
+    const u=rain.material.uniforms;
+    u.clock.value=elapsed;u.gust.value=Number(ui('wind').value);u.opacity.value=.25+.34*amount;
+    rain.geometry.setDrawRange(0,2*Math.round(amount*(quality==='low'?1500:quality==='high'?5200:3800)));
   }
-  const quality=ui("quality").value;
-  if(!filmTarget||quality==="low"){
+  if(!filmTarget||quality==='low'){
     renderer.render(scene,camera);
     return;
   }
-  const effect=ui("cam").value;
-  lens.uniforms.intensity.value=effect==="macro"||effect==="orbit"?1:effect==="top"?0:.32;
-  lens.uniforms.focal.value=camera.position.distanceTo(focus);
-  const radius=Math.min(filmTarget.width,filmTarget.height)*.008;
-  lens.uniforms.pixel.value.set(radius/filmTarget.width,radius/filmTarget.height);
+  const samples=(quality==='high'||tour.active)&&filmTarget.width*filmTarget.height<=3400000?
+    Math.min(4,renderer.capabilities.maxSamples):0;
+  if(filmTarget.samples!==samples){filmTarget.dispose();filmTarget.samples=samples}
+  planar.draw(elapsed,quality);
   renderer.setRenderTarget(filmTarget);
   renderer.render(scene,camera);
-  renderer.setRenderTarget(null);
-  renderer.render(film,screenCamera);
+  atmosphere.compose(elapsed,quality,volumeDensity,camera.position.distanceTo(focus));
 }

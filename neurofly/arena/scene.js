@@ -7,7 +7,7 @@ catch(error){ui("status").textContent="3D graphics could not start. Enable WebGL
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;
 ui("viewport").append(renderer.domElement);
-const loader=new T.TextureLoader();
+const loader=new T.TextureLoader(new T.LoadingManager());
 function texture(key,x,y){
  const tex=loader.load(ASSETS[key]);tex.colorSpace=T.SRGBColorSpace;
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(x,y);tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return tex;
@@ -59,6 +59,7 @@ for(const side of [-1,1]){
  }
 }
 const carPaint=[mat(0x984738),mat(0x577385),mat(0x989e90),mat(0x485454)];
+/*MATERIALS*/
 for(let i=0;i<14;i++){
  const x=-84+i*13, y=i%2?10.8:-10.8;
  box(carPaint[i%4],x,y,.85,4.8,2.05,.83);box(glass,x-.2,y,1.51,2.5,1.8,.68);
@@ -66,8 +67,10 @@ for(let i=0;i<14;i++){
  obstacles.push([x,y,2.45,1.15,1.94]);
 }
 for(let k=0;k<220;k++){const x=(rand()-.5)*185,y=(rand()-.5)*25;item(ball,concrete,x,y,.016,.05+rand()*.12,.04+rand()*.1,.025,rand()*4)}
+/*LANDMARKS*/
 /*DISTRICTS*/
 /*DETAIL*/
+buildLandmarks();
 for(const [material,groups] of batches)for(const [geo,transforms] of groups){
  const mesh=new T.InstancedMesh(geo,material,transforms.length);
  transforms.forEach((v,i)=>mesh.setMatrixAt(i,v));
@@ -93,5 +96,6 @@ ui("quality").onchange=()=>{
  sun.shadow.mapSize.set(high?2048:1024,high?2048:1024);
  if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
  scene.traverse(object=>{if(object.material)object.material.needsUpdate=true});
+ updateEffects();
  resize();
 };

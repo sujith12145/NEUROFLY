@@ -16,15 +16,24 @@ foodStops.forEach((stop,index)=>{
 // Street-level architecture and details, collected into the existing instanced batches.
 const enamel = [0x2d6c66,0xb35230,0xe6b24d,0x35587c].map(color=>mat(color));
 const stripe = mat(0xf9e9c9);
+const brass=mat(0xd2a66a,{metalness:.72,roughness:.29});
 const foliage = [0x304c35,0x648346,0x90a741,0x95b560,0xbb843b].map(color=>mat(color));
 for(const side of [-1,1]){
   for(let x=-92,index=0;x<96;x+=14,index++){
     const shop=enamel[(index+(side===1?1:0))%4];
+    const tube=index%3===0?lampIce:lampAmber;
     const front=side*19.3;
     box(shop,x,front,2.04,9.65,.44,3.65);
+    // Raised window sashes, kick plates and the paired brass handles all
+    // fit inside the collision wall, whose street edge is at |y| = 18.96.
     for(let j=-2;j<=2;j++){
-      box(glass,x+j*1.85,front-side*.25,1.87,1.68,.09,2.63);
-      box(lit,x+j*1.85,front-side*.32,2.88,1.52,.06,.1);
+      const bay=x+j*1.85;
+      box(glass,bay,front-side*.25,1.87,1.68,.09,2.63);
+      box(metal,bay,side*18.99,1.78,.055,.05,2.56);
+      box(brass,bay,side*18.987,2.62,1.68,.052,.065);
+      box(tube,bay,side*18.99,2.94,1.48,.04,.058);
+      box(metal,bay,side*19.01,.57,1.68,.09,.38);
+      if(j===0)for(const dx of [-.13,.13])box(brass,bay+dx,side*18.982,1.54,.06,.04,.52);
     }
     for(let j=-7;j<=7;j++){
       const fabric=j%2?shop:stripe;
@@ -37,9 +46,25 @@ for(const side of [-1,1]){
       item(ball,foliage[Math.floor(rand()*4)],treeX+r*Math.cos(a),side*17+r*Math.sin(a),z,
            .5+rand()*.75,.52+rand()*.58,.68+rand()*.6,a);
     }
-    for(const dx of [-3.9,3.9]){
-      box(metal,x+dx,front-side*.34,5.6,.15,.48,3.2);
-      box(metal,x+dx,front-side*.34,8.7,.15,.48,3.2);
+    // Fascia, recessed awning light and split lamp housing. Keep the street
+    // fixture inside the existing overhead arm so the pilot clearance holds.
+    box(metal,x,side*18.14,3.29,9.76,.21,.14);
+    box(tube,x,side*18.14,3.199,9.44,.11,.046);
+    box(metal,x,side*14.1,6.445,.28,.68,.13);
+    for(const dx of [-.135,.135]){
+      box(tube,x+dx,side*13.65,6.3425,.093,.49,.005);
+    }
+    // Cornices and divided windows follow each seeded brick shell.
+    const shell=obstacles.find(([cx,cy])=>cx===x && cy===side*24);
+    const width=2*shell[2]-.45,height=shell[4]-.675;
+    box(metal,x,side*19.395,height+.03,width+.16,.19,.24);
+    for(let z=5.5;z<height-.3;z+=3.1){
+      for(let j=-1;j<=1;j++){
+        const cx=x+j*width*.29;
+        box(metal,cx,side*19.3,z,.074,.048,1.9);
+        box(metal,cx,side*19.3,z+.41,2.41,.048,.074);
+      }
+      if(index%3!==1)box(trim,x,side*19.41,z+1.4,width,.148,.1);
     }
   }
   box(stripe,0,side*9,.017,198,.11,.012);
@@ -70,11 +95,39 @@ const signs=names.map((name,index)=>{
     ctx.fillStyle="#ffebbc";ctx.font="bold 44px Georgia";
     ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(name,w/2,h/2+3);
   });
-  return mat(0xffffff,{map,emissiveMap:map,emissive:0x92846d});
+  return mat(0xffffff,{map,emissiveMap:map,emissive:0xffdfb4,emissiveIntensity:1.45});
 });
-const signShape=new T.PlaneGeometry(1,1).rotateX(Math.PI/2);
 for(let i=0;i<14;i++)for(const side of [-1,1]){
-  item(signShape,signs[(i+(side>0?0:2))%names.length],-92+i*14,side*18.97,4.18,7.7,1,1.06,side>0?0:Math.PI);
+  const x=-92+i*14;
+  // The sign sits between the top of the awning wall and the upstairs sill.
+  box(brass,x,side*19.398,4.12,4.47,.2,.48);
+  item(facadePane,signs[(i+(side>0?0:2))%names.length],x,side*19.288,4.12,4.35,1,.425,side>0?0:Math.PI);
+  for(const sideTrim of [-1,1]){
+    box(brass,x+sideTrim*3.45,side*19.398,4.12,2.27,.2,.088);
+  }
+}
+
+// Parked cars share the silhouettes and clearances of the existing bodies.
+// Flat instanced rim discs avoid adding another full set of tires.
+{
+  const rim=new T.CircleGeometry(1,16).rotateX(Math.PI/2);
+  const brake=mat(0x9a1222,{emissive:0xff162b,emissiveIntensity:1.8});
+  for(let i=0;i<14;i++){
+    const x=-84+i*13,y=i%2?10.8:-10.8,dir=i%2?1:-1;
+    const coat=carPaint[i%carPaint.length];
+    box(coat,x-.2,y,1.884,2.56,1.84,.086);
+    box(black,x+2.415*dir,y,.796,.06,1.03,.27);
+    for(const edge of [-1,1]){
+      box(metal,x+edge*2.42,y,.51,.06,1.88,.13);
+      box(coat,x-.2,y+edge*.924,1.55,.127,.074,.61);
+      box(metal,x-.2,y+edge*1.032,.697,3.96,.049,.066);
+      box(lampIce,x+dir*2.415,y+edge*.712,1.009,.067,.45,.134);
+      box(brake,x-dir*2.415,y+edge*.738,1.004,.067,.418,.18);
+      for(const dx of [-1.55,1.55]){
+        item(rim,metal,x+dx,y+edge*1.149,.48,.288,1,.288,edge===1?Math.PI:0);
+      }
+    }
+  }
 }
 
 // Thin wing membranes follow the span and cross-sections of the baked fly.

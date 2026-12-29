@@ -43,8 +43,9 @@ function clickPoint(x,y,mode){
   if(mode)assert.equal(state.mode,mode);
 }
 
-function follow(x,y,{seconds=20,adjusted=false,hz=60,mode,contacts=0}={}){
-  clickPoint(x,y,mode);
+function follow(x,y,{seconds=20,adjusted=false,hz=60,mode,contacts=0,marker=null}={}){
+  clickPoint(marker?.x??x,marker?.y??y,mode);
+  if(marker)assert.equal(waypoint.landmark,marker.type);
   const hits=state.collisions;
   let peak=0;
   for(let tick=0;tick<seconds*hz&&piloting;tick++){
@@ -249,4 +250,36 @@ assert.equal(state.distance,0);
 assert.ok(!piloting&&events.some(e=>e.type==="waypoint_blocked"),"disabled drive kept retrying");
 assert.equal(events.filter(e=>e.type==="city_plan").length,1);
 assert.ok(cityPilot.issue.includes("traction"));
+// Test paths against the actual contact map and the overhead clearances,
+// including the two low approaches where a solid footprint would be incorrect.
+ui("reset").click();
+assert.equal(new Set(landmarks.map(s=>s.type)).size,10);
+for(const site of landmarks){
+  const goal=landmarkArrival(site);
+  const place=cityClearance(goal.x,goal.y,0);
+  assert.ok(!place.wall&&!place.water,site.name+" approach blocked");
+  for(const mode of ["walk","run","fly"]){
+    ui("reset").click();
+    follow(goal.x,goal.y,{seconds:120,mode,marker:site});
+  }
+}
+for(const type of ["courtyard","bridge"]){
+  const {x,y}=landmarks.find(l=>l.type===type);
+  ui("reset").click();
+  Object.assign(state,{x,y:y-29,heading:Math.PI/2});
+  // Walk beyond the bridge, clear of its clickable approach marker.
+  follow(x,y+(type==="bridge"?15:0),{mode:"walk",seconds:16});
+  const gate=y-(type==="courtyard"?13:0);
+  const under=cityClearance(x,gate,.2);
+  assert.ok(!under.wall&&under.ceiling>4&&Number.isFinite(under.ceiling));
+  assert.ok(cityClearance(x,gate,under.ceiling+.2).wall);
+}
+const arcade=landmarks.find(l=>l.type==="arcade");
+assert.ok(cityClearance(arcade.x,arcade.y,4).wall);
+for(let i=0;i<6;i++){
+  const x=arcade.x+(i-2.5)*11.6;
+  const gap=cityClearance(x,arcade.y,4);
+  assert.ok(gap.water&&!gap.wall&&gap.ceiling>7.5);
+  assert.ok(cityClearance(x,arcade.y,10).wall);
+}
 console.log("Waypoint checks complete");

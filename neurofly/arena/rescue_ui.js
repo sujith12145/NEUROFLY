@@ -401,6 +401,8 @@ function surveyImage(course,position,drone,plane){
   const previous=renderer.getRenderTarget(),pixels=new Uint8Array(w*h*4);
   const hidden=[fly,contact,rain,drone,plane],visible=hidden.map(obj=>obj.visible);
   try{
+    // The planar texture belongs to the external camera, not the survey camera.
+    planar?.disable();
     for(const obj of hidden)obj.visible=false;
     renderer.setRenderTarget(target);
     renderer.render(scene,eye);

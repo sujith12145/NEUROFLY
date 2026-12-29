@@ -73,6 +73,8 @@ ui("atlas").onclick=e=>{
   const snapRadius=Math.min(12,9*world.halfX*2/bounds.width);
   const index=foodStops.findIndex(stop=>Math.hypot(stop.x-waypoint.x,stop.y-waypoint.y)<snapRadius);
   if(index>=0)waypoint=foodStops[index];
+  const landmark=landmarks.find(s=>Math.hypot(s.x-waypoint.x,s.y-waypoint.y)<snapRadius);
+  if(index<0&&landmark)waypoint=landmarkArrival(landmark);
   ui("food").value=index>=0?String(index):"";
   setPilot(false);
   drawMap(true);
@@ -142,6 +144,13 @@ function drawMap(full){
   ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(-r*.72,r*.68);ctx.lineTo(-r*.38,0);ctx.lineTo(-r*.72,-r*.68);ctx.closePath();ctx.fill();ctx.stroke();
   ctx.restore();
   if(full){
+    ctx.textAlign="center";ctx.font="bold 17px Segoe UI";
+    for(const [i,site] of landmarks.entries()){
+      const x=w/2+site.x*scale,y=h/2-site.y*scale;
+      ctx.fillStyle=waypoint?.landmark===site.type?"#ffca72":"#8ae8db";
+      ctx.beginPath();ctx.arc(x,y,14,0,2*Math.PI);ctx.fill();
+      ctx.fillStyle="#0a252b";ctx.fillText(i+1,x,y+6);
+    }
     ctx.font="bold 24px Segoe UI";ctx.textAlign="center";ctx.lineWidth=6;ctx.lineJoin="round";
     ctx.fillStyle="white";ctx.strokeStyle="#0b1b20";
     for(const site of sites){
@@ -152,6 +161,6 @@ function drawMap(full){
     const via=plan?.mode==="fly"?"Cruise at "+Math.max(state.desiredHeight,plan.height).toFixed(1)+" mm":
       bends>0?"Detour · "+bends+(bends===1?" turn":" turns"):"Direct path";
     ui("mapHint").textContent=!waypoint?"":!plan?"No clear path here. Try a nearby point or switch to Fly.":
-      (plan.adjusted?"Blocked point × · Stopping on nearby open ground. ":"")+via+" · "+length.toFixed(1)+" mm";
+      (waypoint.landmark?waypoint.name+" · ":"")+(plan.adjusted?"Blocked point × · Stopping on nearby open ground. ":"")+via+" · "+length.toFixed(1)+" mm";
   }
 }

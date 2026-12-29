@@ -31,8 +31,25 @@
 </header>
 <div class="location">
   <button class="locationName" data-open="world"><i data-icon="pin"></i><span id="district">Old town</span><i data-icon="down"></i></button>
+  <button id="tourOpen" class="cityOnly" data-icon="buildings">Landmarks</button>
   <div class="reading"><span id="lamp"></span><span id="simState">Live</span><span class="line"></span><span id="clock">00:00</span><span class="line"></span><span id="conditions">Golden hour</span></div>
 </div>
+<section id="tour" hidden aria-label="Architecture viewer">
+  <div class="tourTop">
+    <span id="tourIndex"></span>
+    <select id="tourList" aria-label="Select a landmark"></select>
+    <button id="tourClose" class="icon" data-icon="close" title="Return to fly" aria-label="Return to fly"></button>
+  </div>
+  <div class="tourBottom">
+    <div aria-live="polite"><h2 id="tourTitle"></h2><p id="tourNote"></p></div>
+    <div class="tourNav">
+      <button id="tourPrevious" class="icon" data-icon="left" title="Previous landmark" aria-label="Previous landmark"></button>
+      <button id="tourNext" class="icon" data-icon="right" title="Next landmark" aria-label="Next landmark"></button>
+      <button id="tourCenter" class="icon" data-icon="reset" title="Reset view" aria-label="Reset view"></button>
+      <button id="tourRoute" class="accent" data-icon="pin">Plan route</button>
+    </div>
+  </div>
+</section>
 <aside id="mission" class="rescueOnly" aria-label="Mission telemetry">
   <div class="missionTag"><span></span>OFFLINE SIM
     <select id="missionType" aria-label="Mission type"><option value="hex">Hex drone</option><option value="quad">Quad drone</option><option value="flapping">Flapping wing</option><option value="plane">Fixed wing</option><option value="delivery">Supply fly</option><option value="survey">Survey fly</option></select>
@@ -191,6 +208,7 @@
     <div class="row"><button class="accent" id="pilot" disabled>Go to waypoint</button><button id="cancelTrip" disabled>Clear</button></div>
     <p>Tap the map to plan a route. Walk or run around buildings, or fly above the roofs. A or D takes back control.</p>
     <label for="site">Relocate instantly</label><select id="site"></select>
+    <button id="mapTour" data-icon="buildings">Explore 10 landmarks</button>
   </section>
   <section id="view" data-title="Camera &amp; rendering" hidden>
     <label for="cam">Camera</label>
@@ -199,6 +217,17 @@
     <input id="zoom" type="range" min="65" max="300" value="100">
     <label for="quality">Graphics quality</label>
     <select id="quality"><option value="balanced">Balanced</option><option value="high">High detail</option><option value="low">Performance</option></select>
+    <div id="filmControls">
+      <label for="grade">Color grading</label>
+      <select id="grade"><option value="cinema">Cinematic</option><option value="natural">Natural</option><option value="off">Off</option></select>
+      <div class="effects">
+        <label><input type="checkbox" id="reflect" checked> Planar reflections</label>
+        <label><input type="checkbox" id="mist" checked> Volumetric fog</label>
+      </div>
+      <label for="bloom">Emissive bloom <output id="bloomValue">55%</output></label>
+      <input id="bloom" type="range" min="0" max="100" value="55">
+    </div>
+    <p id="filmNote"></p>
     <div class="row"><button id="recenter" data-icon="reset">Recenter</button><button id="photo" class="accent" data-icon="camera">Save image</button></div>
     <button id="clean" data-icon="expand">Hide interface</button>
     <p>Tap the scene or press H to bring the controls back.</p>
@@ -208,6 +237,11 @@
     <select id="light"><option>Golden hour</option><option>Midday</option><option>Blue hour</option><option>Night</option></select>
     <label for="weather">Weather</label>
     <select id="weather"><option>Clear</option><option>Overcast</option><option>Fog</option><option>Rain</option></select>
+    <div id="rainControls" hidden>
+      <label for="rainVisual">Visible rain <output id="rainValue">65%</output></label>
+      <input id="rainVisual" type="range" min="0" max="100" value="65">
+      <p>Adjusts the appearance of rain. Flight conditions stay the same.</p>
+    </div>
     <label for="wind">Flight crosswind <output id="windValue">0 mm/s</output></label>
     <input id="wind" type="range" min="-8" max="8" value="0">
     <label for="height">Flight height <output id="heightValue">4 mm</output></label>

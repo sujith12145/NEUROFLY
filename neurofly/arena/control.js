@@ -19,6 +19,7 @@ function logEvent(type,details){
 }
 /*DYNAMICS*/
 /*MAP*/
+/*TOUR*/
 for(const [key,label] of Object.entries(targets)){
   const option=new Option(label,key);
   option.hidden=option.disabled=key.startsWith("M");
@@ -131,6 +132,12 @@ ui("reset").onclick=()=>{
 };
 addEventListener("keydown",e=>{
   if(e.target.matches("input,select")||e.ctrlKey||e.metaKey||e.altKey||ui("drawer").open)return;
+  if(tour.active){
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+      e.preventDefault();tour.step(e.key==="ArrowLeft"?-1:1);
+    }
+    return;
+  }
   const k=e.key.toLowerCase();
   if(rescue.enabled&&k!==" ")return;
   if(!["a","d","w","s","q","e"," ","1","2","3"].includes(k))return;
@@ -153,6 +160,10 @@ canvas.onpointerdown=e=>{
 };
 canvas.onpointermove=e=>{
   if(!drag)return;
+  if(tour.active){
+    tour.drag(e.clientX-drag.x,e.clientY-drag.y);
+    drag={x:e.clientX,y:e.clientY};return;
+  }
   orbit-=(e.clientX-drag.x)*.008;
   tilt=clamp(tilt+(e.clientY-drag.y)*.005,-.2,1.12);
   drag={x:e.clientX,y:e.clientY};
@@ -163,6 +174,7 @@ ui("zoom").oninput=()=>{
   zoom=ui("zoom").value/100;ui("zoomValue").value=ui("zoom").value+"%";fillSlider(ui("zoom"));
 };
 canvas.onwheel=e=>{
+  if(tour.active){e.preventDefault();tour.scale(e.deltaY);return}
   e.preventDefault();ui("zoom").value=100*clamp(zoom*Math.exp(e.deltaY*.001),.65,3);ui("zoom").oninput();
 };
 function surfaceAt(x,y,z){
@@ -281,6 +293,7 @@ function pose(){
 
 const focus=new T.Vector3(),destination=new T.Vector3(),offset=new T.Vector3();
 function view(dt){
+  if(tour.active){tour.view();return}
   const mode=ui("cam").value;
   const autoOrbit=mode==="orbit"?elapsed*.6:0;
   const angle=mode==="chase"?(rescue.enabled?mix(-1.1,-2.78,state.air):Math.PI*1.06):mode==="side"?-Math.PI*.5:-1.03;
@@ -319,7 +332,7 @@ function instruments(){
 initInterface();
 rescue.init();
 function frame(now){
-  const planning=!rescue.enabled&&ui("drawer").open&&!ui("world").hidden&&!piloting;
+  const planning=tour.active||(!rescue.enabled&&ui("drawer").open&&!ui("world").hidden&&!piloting);
   const dt=planning?0:clamp((now-last)/1000,0,.2);last=now;
   if(!state.paused&&dt>0){
     const duration=dt*Number(ui("rate").value),steps=Math.ceil(duration*90);

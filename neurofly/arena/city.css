@@ -33,6 +33,37 @@ nav>span:after{content:"";height:2px;background:var(--aqua);border-radius:4px;wi
 .locationName i:first-child{color:var(--aqua);filter:drop-shadow(0 2px 3px #082d3055)}
 .locationName i:first-child svg{width:22px;height:22px}
 .locationName i:last-child svg{width:16px}
+#tourOpen{background:#08191dcf;padding:6px 10px;margin-left:12px;vertical-align:top;font-size:13px}
+#tourOpen svg,#mapTour svg{color:var(--aqua)}
+#tourOpen:hover{border-color:var(--aqua)}
+body.exploring :is(.location,.map,.deck,#guide,#pad,#routeStatus,#roadblock,.rail [data-open=fault]){display:none}
+body.exploring .rail{top:calc(var(--top) + 20px)}
+body.exploring #viewport:after{background:linear-gradient(#06172070,transparent 26%,transparent 59%,#071620e8 100%)}
+.tourTop,.tourBottom,.tourNav{display:flex;align-items:center;gap:10px}
+.tourTop,.tourBottom{position:fixed;left:var(--gutter)}
+.tourTop,.tourNav{background:var(--glass);backdrop-filter:blur(18px);border:1px solid var(--stroke);padding:5px;border-radius:16px}
+.tourTop{top:calc(var(--top) + 20px);max-width:calc(100vw - 105px);gap:4px}
+#tourIndex{font:600 13px Consolas,monospace;color:var(--aqua);padding:0 10px;white-space:nowrap}
+#tourList{font-weight:600;background:#224047;min-width:0}
+.tourBottom{justify-content:space-between;right:var(--gutter);bottom:calc(26px + env(safe-area-inset-bottom))}
+.tourBottom h2,.tourBottom p{margin:0;text-shadow:0 2px 14px #061317}
+.tourBottom h2{font-size:clamp(24px,3.2vw,44px);letter-spacing:-.04em}
+.tourBottom p{max-width:55ch;line-height:1.45;font-size:clamp(13px,1.2vw,17px)}
+.tourNav{flex-shrink:0;gap:4px}
+.tourNav .icon:hover,.tourTop .icon:hover{color:var(--aqua)}
+@media(max-width:760px){
+  .tourBottom{display:grid;gap:12px;bottom:calc(14px + env(safe-area-inset-bottom))}
+  .tourNav{justify-self:start}
+  #tourOpen{font-size:12px;padding:5px;margin-left:3px}
+  #tourIndex{font-size:11px;padding:0 4px}
+  #tourList{font-size:12px}
+}
+@media(max-height:520px){
+  .tourBottom p{display:none}
+  .tourBottom{display:flex;bottom:8px}
+  .tourBottom h2{font-size:18px}
+  .tourTop,body.exploring .rail{top:calc(var(--top) + 5px)}
+}
 .reading{display:flex;gap:9px;align-items:center;margin:6px 0 0 4px;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
 #lamp{width:7px;height:7px;border-radius:100%;background:var(--aqua);box-shadow:0 0 10px #00ffc680}
 body.paused #lamp{background:#ffd49a}
@@ -89,6 +120,10 @@ h2{font-size:19px;font-weight:600;letter-spacing:-.02em;margin:0}
 #close{width:32px;height:32px}
 dialog label{display:block;font-size:13px;color:#ccd9dd;margin:16px 0 6px}
 dialog select,dialog section>button{width:100%}
+#filmControls .effects{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#filmControls .effects label{display:flex;align-items:center;gap:5px;cursor:pointer;margin-bottom:0}
+#filmControls .effects input{margin:0;width:15px;height:15px}
+#filmNote{margin:10px 0 0;font-size:12px}
 dialog p,#faultList{color:#b1c4cb;font-size:13px;line-height:1.55}
 dialog p:empty{display:none}
 dialog .row,dialog section>button,#faultList{margin-top:16px}

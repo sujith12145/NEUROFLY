@@ -1,4 +1,5 @@
 const iconPaths = {
+  buildings:"M2 21h20M4 21V7l6-3v17m0-11 5-2V3h4v18M7 9v1m0 3v1m6-1v1m3-3h2m-2 5h2",
   camera:"M8 5l2-2h4l2 2h4a2 2 0 0 1 2 2v12H2V7a2 2 0 0 1 2-2z M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
   sun:"M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5M18.5 18.5L20 20M4 20l1.5-1.5M18.5 5.5L20 4",
   pulse:"M2 12h5l3-9 4 18 3-9h5",
@@ -31,6 +32,7 @@ for(const slider of document.querySelectorAll("input[type=range]")){
 function initInterface(){
   const drawer=ui("drawer");
   function openPane(id){
+    if(id==="world"&&tour.active)tour.exit();
     if(id==="world"&&rescue.enabled)id="routePlan";
     for(const panel of drawer.querySelectorAll("section"))panel.hidden=panel.id!==id;
     ui("drawerTitle").textContent=ui(id).dataset.title;
@@ -74,7 +76,7 @@ function initInterface(){
       case "h":document.body.classList.toggle("clean");break;
       case "m":openPane("world");break;
       case "p":saveImage();break;
-      case "escape":document.body.classList.remove("clean");break;
+      case "escape":document.body.classList.remove("clean");if(tour.active)tour.exit();break;
     }
   });
 }

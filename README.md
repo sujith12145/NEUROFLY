@@ -78,7 +78,21 @@ While a route is active, choose **Add obstacle ahead** to test the pilot. A shor
 
 The pilot uses A* on a 2 mm grid with footprint clearance and straight-segment checks. It selects crossings, looks for traffic gaps, compensates for known actuator loss and wind, and replans after contact or stalled progress. In flight it temporarily requests enough height to clear mapped rooftop equipment. It returns to the manual height setting after ordinary waypoints and lands at fruit. The graph translates signed waypoint bearings into steering commands. Routing uses known scene geometry and vehicle positions. Traffic, severe faults, wind, obstructions within braking distance or inaccessible geometry can still interrupt a trip. The log records plans, adjusted goals, yields, compensation, contacts and arrival or failure.
 
-The city starts at quarter speed for close-up viewing. The speed selector changes the simulation clock, including moving cars, people and fault timers. Use the camera button for macro, chase, side, overhead or orbit views. **High detail** increases render resolution and shadow detail. **Performance** skips the depth-of-field pass and dynamic shadows. Press **P** to save a PNG or **H** to hide the interface. The sun button controls lighting, rain, fog, flight height and crosswind.
+The city starts at quarter speed for close-up viewing. The speed selector changes the simulation clock, including moving cars, people and fault timers. Press **P** to save a PNG or **H** to hide the interface.
+
+### Explore the architecture
+
+In **City arena**, select **Landmarks** next to the district name. Select a building or use the arrow buttons. Drag to orbit, scroll to zoom, press **P** for a clean image and use **Escape** to return to the fly. The preview pauses the simulation clock and preserves the current flight or walk. Choose **Plan route** to replace any active trip with a preview from the fly's current position. Select Walk, Run or Fly and press **Go to waypoint** to start. The numbered map markers target the same approaches.
+
+The northern blocks contain the stepped tower, gabled hall, mansard apartments, garden courtyard, glass curtain wall, skybridge, Gothic cathedral and tilted gallery. The eastern block has a green roof. The western river passes under a six-arch railway viaduct. The train is stationary. Raised spans use separate overhead collision bounds. Sloped surfaces and arches use conservative box approximations. The courtyard route goes through the southern gate on foot. The green roof route leads to the plaza outside the building.
+
+### Graphics and weather
+
+Use the camera button in the city or rescue valley to switch between macro, chase, side, overhead and orbit views. **Balanced** uses reduced-resolution reflections, mist and bloom. **High detail** raises the render resolution, shadow detail and fog sampling, with multisampling on supported displays up to 3.4 million rendered pixels. **Performance** skips the extra camera passes and dynamic shadows. The renderer also falls back to direct drawing when WebGL 2 floating-point color targets are unavailable.
+
+For a rainy night view of Old town, select **Chase**, then choose **Night** and **Rain** under the sun button. Reflections use a mirrored view of the scene on the wet street, harbour water and valley river. Adjust **Emissive bloom** for the lamps and windows. **Volumetric fog** integrates layers of moving mist up to the visible surfaces. Turning it off retains basic distance haze. Color grading offers Cinematic, Natural and Off.
+
+**Visible rain** controls streaks and ripples. Selecting Rain itself also changes the existing rescue flight forces. The camera effects never feed the depth sensors or graph controller. Surface maps are derived from embedded photos and procedural height fields, so no texture server is needed. The separate MuJoCo navigation view uses its own renderer.
 
 The city uses simplified vehicle contact bounds, waypoint steering and animated pedestrians. Its vehicle contacts and fruit arrivals are city-demo events. The Navigation page runs the independent MuJoCo trials. Choose **Step** there to advance by up to 0.060 simulated seconds and inspect the measured pose, camera feed, map and graph state.
 
