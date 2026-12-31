@@ -1,0 +1,100 @@
+<section id="dispatch" hidden aria-label="Night relay · simulated emergency alert">
+  <div class="dr-head">
+    <div class="dr-tag"><span id="drState">Ready</span>Offline simulation</div>
+    <h1 id="drTitle" aria-live="polite">Night relay</h1>
+    <p id="drBrief">Catch Unit 07, relay a distress location and return to the pad.</p>
+    <ol id="drSteps" aria-label="Flight stages">
+      <li>Intercept</li><li>Relay</li><li>Return</li><li>Land</li>
+    </ol>
+  </div>
+  <div class="dr-scope dr-glass">
+    <div class="dr-row"><strong data-icon="pin">Old Town</strong><span id="drTimer" aria-label="Mission clock"></span></div>
+    <canvas id="drMap" width="648" height="212" aria-label="Live positions of fly, medic car and launch pad"></canvas>
+    <div class="dr-key"><span>Fly</span><span>Unit 07</span><span>Base</span></div>
+  </div>
+  <div id="drTarget" hidden><span id="drMarker">UNIT 07</span></div>
+  <div id="drRibbon" role="status" hidden></div>
+  <div class="dr-bottom">
+    <div id="drLink" class="dr-glass">
+      <div class="dr-row"><b id="drLinkLabel">Alert transfer</b><span id="drLinkTime"></span></div>
+      <div class="dr-track"><div id="drFill"></div></div>
+      <div class="dr-row" id="drCriteria"><span id="drGap"></span><span id="drSlip"></span></div>
+      <div id="drCondition"></div>
+    </div>
+    <div class="dr-glass dr-console">
+      <div class="dr-row dr-data">
+        <div data-icon="gauge"><small>Speed</small><strong id="drSpeed"></strong></div>
+        <div data-icon="height"><small>Altitude</small><strong id="drZ"></strong></div>
+        <div data-icon="breeze"><small>Crosswind</small><strong id="drWind"></strong></div>
+        <div data-icon="pulse" title="Signed turn output from the 138-neuron graph"><small>Graph turn</small><strong id="drTurn"></strong></div>
+        <div data-icon="wing"><small>Left wing</small><strong id="drHealth"></strong></div>
+      </div>
+      <div class="dr-controls">
+        <div class="dr-cluster">
+          <button id="drLaunch" data-icon="play">Launch relay</button>
+          <button id="drReset" data-icon="reset" aria-label="Reset relay" title="Reset relay"></button>
+          <button id="drSettings" data-icon="sliders" title="Route, weather and fault timing">Setup</button>
+        </div>
+        <div class="dr-cluster">
+          <label class="dr-camera" data-icon="camera">
+            <select id="drCam" aria-label="Camera">
+              <option value="auto">Director</option><option value="unit">Unit 07</option>
+              <option value="fly">Follow fly</option><option value="air">Aerial</option>
+            </select>
+          </label>
+          <select id="drRate" aria-label="Simulation speed">
+            <option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option>
+          </select>
+        </div>
+        <div class="dr-cluster dr-finish">
+          <div id="drDamage" class="dr-damage">
+            <select id="drLoss" aria-label="Left wing impairment">
+              <option value="30">30%</option><option value="50">50%</option><option value="90">90%</option>
+            </select>
+            <button id="drFault" title="Reduce left-wing authority for the rest of the run">Damage wing</button>
+          </div>
+          <button id="drReplay" data-icon="play" hidden>Replay handoff</button>
+          <button id="drReview" data-icon="chart" hidden>Review flight</button>
+          <button id="drExport" data-icon="download" aria-label="Download flight JSON" title="Download flight JSON"></button>
+        </div>
+      </div>
+    </div>
+    <div class="dr-note"><span id="drPlan"></span><span>138-neuron graph · Simulated vehicle tracking</span></div>
+  </div>
+  <button id="drReturnHUD" data-icon="present" title="Show controls (H)" hidden>Show controls</button>
+  <dialog id="drSetupPanel" aria-labelledby="drSetupTitle">
+    <div class="dr-row"><div class="dr-kicker">City dispatch</div><button type="button" data-icon="close" id="drCancel" aria-label="Close settings"></button></div>
+    <h2 id="drSetupTitle">Mission setup</h2>
+    <p id="drSetupDesc">Relay a distress location from the launch pad to the moving medic car. The clock starts at takeoff.</p>
+    <div class="dr-fields">
+      <label>Launch pad<select id="drSite"><option value="0">West station</option><option value="1">Market</option><option value="2">Far west</option></select></label>
+      <label>Conditions<select id="drClimate"><option value="rain">Rain + gusts</option><option value="clear">Sunset · calm</option></select></label>
+      <label>Left wing loss<select id="drSeverity"><option value="30">30%</option><option value="50">50%</option><option value="90">90%</option></select></label>
+      <label>Trigger<select id="drTrigger"><option value="manual">On demand</option><option value="auto">At 2.20 seconds</option></select></label>
+    </div>
+    <div class="dr-route-note" id="drRouteNote"></div>
+    <p>To send the alert, hold for three seconds within 1.8 mm horizontally and 0.75–2 mm above the roof. Keep the horizontal speed difference at or below 1.1 mm/s.</p>
+    <div class="dr-row"><button id="drDemo" data-icon="radio">Set up judge demo</button><button id="drApply">Apply setup</button></div>
+  </dialog>
+  <dialog id="drDebrief" aria-labelledby="drReviewTitle">
+    <div class="dr-row"><div class="dr-kicker">Flight review · Old Town</div><button type="button" data-icon="close" id="drReviewClose" aria-label="Close flight review"></button></div>
+    <h2 id="drReviewTitle">Did steering correction help?</h2>
+    <p id="drSummary" role="status"></p>
+    <div id="drComparison" hidden>
+      <div id="drTable"></div>
+      <div class="dr-review-head">
+        <select id="drMetric" aria-label="Compare flight traces">
+          <option value="speed">Speed · mm/s</option><option value="height">Altitude · mm</option>
+        </select>
+        <div><span id="drOnSample">On</span><span id="drOffSample">Off</span></div>
+      </div>
+      <div id="drChart" title="Select a point to set the replay time"></div>
+      <div id="drChartLabel">Select a time on the chart or slider. Values show the last recorded sample.</div>
+      <p id="drReviewNote"></p>
+    </div>
+    <div class="dr-review-head"><b>Recorded events</b><small>Select to rewind</small></div>
+    <div id="drEvents"></div>
+    <div class="dr-scrub"><output id="drAt" for="drSeek"></output><input type="range" id="drSeek" aria-label="Review time" min="0" max="35" step="any" value="0"></div>
+    <div class="dr-row"><button id="drPairExport" data-icon="download">Paired JSON</button><button id="drWatch" data-icon="play">Replay from here</button></div>
+  </dialog>
+</section>

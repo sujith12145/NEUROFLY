@@ -43,6 +43,7 @@ function missionBrain(payload,{loss=0,seed=1,adapt=false,rewire=adapt,refit=adap
   const brain=createArenaBrain(graph,disabled);
   return {
     reset:brain.reset,
+    snapshot:brain.snapshot,
     step(bearing,dt,risk){
       const raw=brain.step(bearing,dt,risk);
       return {...raw,pace:Math.max(0,raw.pace)};

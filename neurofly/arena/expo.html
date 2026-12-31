@@ -1,0 +1,107 @@
+<main id="expo" aria-labelledby="xpTitle" hidden>
+  <div class="xp-wrap">
+    <div class="xp-head">
+      <div>
+        <div class="xp-line"><h1 id="xpTitle">Rescue challenge</h1><span id="xpStatus" role="status">Ready</span></div>
+        <div id="xpBrief">Deliver the medical kit and return to base.</div>
+      </div>
+      <div class="xp-line xp-actions">
+        <select id="xpPreset" aria-label="Challenge">
+          <option value="motor">Rotor failure</option>
+          <option value="neural">Neural repair</option>
+          <option value="manual">Judge takeover</option>
+          <option value="control">No-fault control</option>
+          <option value="custom" hidden>Custom challenge</option>
+        </select>
+        <button id="xpEdit" data-icon="pulse">Configure</button>
+        <button id="xpInject" hidden>Trigger fault</button>
+        <button id="xpGo" class="xp-cta" data-icon="play">Launch pair</button>
+      </div>
+    </div>
+    <div id="xpViews" aria-label="Matched simulated hexacopter flights">
+      <div class="xp-view" id="xpA">
+        <button id="xpChooseA" class="xp-label" title="Inspect baseline activity and motors" aria-controls="xpGraphPanel xpSensorPanel" aria-pressed="false"><b>A</b>Baseline<span id="xpATest"></span></button>
+        <span class="xp-battery" id="xpAEnergy"></span>
+        <div class="xp-hud"><strong id="xpAPhase"></strong><span id="xpAStats"></span></div>
+      </div>
+      <div class="xp-view" id="xpB">
+        <button id="xpChooseB" class="xp-label" title="Inspect recovery activity and motors" aria-controls="xpGraphPanel xpSensorPanel" aria-pressed="true"><b>B</b>Recovery<span id="xpBTest"></span></button>
+        <span class="xp-battery" id="xpBEnergy"></span>
+        <div class="xp-hud"><strong id="xpBPhase"></strong><span id="xpBStats"></span></div>
+      </div>
+    </div>
+    <div class="xp-transport">
+      <button id="xpReset" data-icon="reset" aria-label="Reset flights" title="Reset flights"></button>
+      <select id="xpSpeed" aria-label="Playback speed">
+        <option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+      </select>
+      <button id="xpPrev" data-icon="left" aria-label="Previous event" title="Previous event" disabled></button>
+      <span id="xpTime"></span>
+      <button id="xpNext" data-icon="right" aria-label="Next event" title="Next event" disabled></button>
+      <div class="xp-scrub">
+        <input id="xpSeek" type="range" aria-label="Seek recorded flights. Use left and right arrows for adjacent events." min="0" max="1" value="0" step="any" disabled>
+        <div id="xpTicks" aria-hidden="true"></div>
+        <span id="xpHint" hidden></span>
+      </div>
+      <button id="xpLive" disabled>Live</button>
+      <select id="xpCamera" aria-label="Both camera angles">
+        <option value="chase">Chase</option><option value="side">Profile</option><option value="over">Aerial</option>
+      </select>
+    </div>
+    <div class="xp-row">
+      <div class="xp-panel" id="xpGraphPanel">
+        <div class="xp-line"><h2>Neural activity</h2>
+          <select id="xpInspect" aria-label="Flight for neural activity, depth and motors"><option value="1">B · Recovery</option><option value="0">A · Baseline</option></select>
+          <button id="xpExpand" data-icon="expand" aria-label="Expand network" title="Expand network"></button>
+        </div>
+        <div id="xpGraphSlot"><canvas id="xpGraph" width="480" height="265"></canvas></div>
+        <p id="xpGraphStats"></p>
+      </div>
+      <div class="xp-panel" id="xpSensorPanel">
+        <div class="xp-line"><h2 id="xpEyeTitle">B · Depth &amp; power</h2><span id="xpGPS"></span></div>
+        <div class="xp-eyes">
+          <div><canvas id="xpLeft" width="64" height="36" aria-label="Left simulated depth camera"></canvas><b>L</b></div>
+          <div><canvas id="xpRight" width="64" height="36" aria-label="Right simulated depth camera"></canvas><b>R</b></div>
+        </div>
+        <div id="xpMotors"></div>
+        <p id="xpBalance"></p>
+      </div>
+      <div class="xp-panel xp-log">
+        <div class="xp-line"><h2>Flight recorder</h2><span id="xpEventCount"></span><button id="xpUndo" hidden>Restore run</button></div>
+        <div id="xpEvents" role="group" aria-label="Select an event to inspect its recorded time"></div>
+        <div id="xpVerdict"></div>
+        <div class="xp-line">
+          <button id="xpReport" data-icon="download" title="Download a printable HTML report">Judge report</button>
+          <button id="xpJSON" title="Download settings, traces and events as JSON">JSON</button>
+        </div>
+      </div>
+    </div>
+    <p class="xp-foot">Offline simulation · The graph controls steering and pace. Separate models handle depth, GPS, routing and thrust. Each aircraft holds its final pose when it stops. Distances use local units (u).</p>
+  </div>
+  <dialog id="xpConfig" aria-labelledby="xpConfigTitle">
+    <form id="xpForm">
+      <div class="xp-line"><h2 id="xpConfigTitle">Configure challenge</h2><button id="xpCancel" type="button" aria-label="Cancel" data-icon="close"></button></div>
+      <label for="xpMode">Which intervention should flight B use?</label>
+      <select id="xpMode" name="mode"><option value="motor">Rotor thrust redistribution</option><option value="neural">Neural bypasses + decoder refit</option></select>
+      <p id="xpMethod"></p>
+      <div class="xp-fields">
+        <label>Neurons silenced (%)<input type="number" name="loss" min="0" max="100" required></label>
+        <label>Mask seed<input type="number" name="seed" min="0" max="4294967295" required></label>
+        <label>Motor<select name="motor"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <label>Motor loss (%)<input type="number" name="motorLoss" min="0" max="100" required></label>
+        <label>GPS outage (s)<input type="number" name="blackout" min="0" max="60" step=".5" required></label>
+        <label>Wind (u/s)<input type="number" name="wind" min="0" max="12" step=".5" required></label>
+        <label>Fault trigger<select name="trigger"><option value="auto">Scheduled</option><option value="manual">By judge</option></select></label>
+        <label>Onset (s)<input type="number" name="faultAt" min="0" max="60" step=".5" required></label>
+      </div>
+      <label><input type="checkbox" name="rockfall"> Add a rockfall on the outbound route</label>
+      <p>Both aircraft carry a 15% payload. The neuron mask applies before launch. The trigger affects motor loss and GPS only. Applying settings clears the current recording.</p>
+      <button class="xp-cta" type="submit">Apply &amp; reset</button>
+    </form>
+  </dialog>
+  <dialog id="xpFocus" aria-labelledby="xpFocusTitle">
+    <div class="xp-line"><h2 id="xpFocusTitle">Controller state</h2><button id="xpClose" data-icon="close" aria-label="Close network"></button></div>
+    <div id="xpBigGraph"></div>
+    <p>Choose a node or use the arrow keys to inspect its two recurrent states. These values come from the simulated controller. Colors indicate cell roles. Crosses mark silenced neurons.</p>
+  </dialog>
+</main>

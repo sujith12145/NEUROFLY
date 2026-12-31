@@ -1,3 +1,4 @@
+let expoDesk=null,dispatchDesk=null;
 const streetLife=createStreetLife();
 const faultSurfaces=new Map();
 const targets={LF:"Left front leg",LM:"Left middle leg",LH:"Left hind leg",RF:"Right front leg",RM:"Right middle leg",RH:"Right hind leg",LWing:"Left wing",RWing:"Right wing",grip:"Ground adhesion",steer:"Steering response"};
@@ -73,10 +74,10 @@ function showFaults(){
 // Share a tinted variant across all segments of the affected limb. Reuse the
 // original materials when a timed fault expires or is cleared.
 const normalSurfaces=parts.map(mesh=>mesh.material);
-function updateFaultTints(){
+function updateFaultTints(damage=faults){
   parts.forEach((mesh,index)=>{
     const name=ASSETS.anatomy[index].name;
-    const impairment=faults[name.endsWith("Wing")?name:name.slice(0,2)];
+    const impairment=damage[name.endsWith("Wing")?name:name.slice(0,2)];
     const normal=normalSurfaces[index];
     if(!impairment){mesh.material=normal;return}
     if(!faultSurfaces.has(index)){
@@ -131,6 +132,7 @@ ui("reset").onclick=()=>{
   ui("site").value=0;ui("notice").textContent="";instruments();
 };
 addEventListener("keydown",e=>{
+  if(expoDesk?.active||dispatchDesk?.active)return;
   if(e.target.matches("input,select")||e.ctrlKey||e.metaKey||e.altKey||ui("drawer").open)return;
   if(tour.active){
     if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
@@ -156,6 +158,7 @@ for(const b of document.querySelectorAll("[data-key]")){
   b.onlostpointercapture=()=>keys.delete(b.dataset.key);
 }
 canvas.onpointerdown=e=>{
+  if(expoDesk?.active||dispatchDesk?.active)return;
   drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);
 };
 canvas.onpointermove=e=>{
@@ -174,6 +177,7 @@ ui("zoom").oninput=()=>{
   zoom=ui("zoom").value/100;ui("zoomValue").value=ui("zoom").value+"%";fillSlider(ui("zoom"));
 };
 canvas.onwheel=e=>{
+  if(expoDesk?.active||dispatchDesk?.active)return;
   if(tour.active){e.preventDefault();tour.scale(e.deltaY);return}
   e.preventDefault();ui("zoom").value=100*clamp(zoom*Math.exp(e.deltaY*.001),.65,3);ui("zoom").oninput();
 };
@@ -254,7 +258,8 @@ function samplePose(object,clip,index,phase){
   object.position.fromArray(a).lerp(nextPosition.fromArray(b),frame-first);
   object.quaternion.fromArray(a,3).slerp(nextRotation.fromArray(b,3),frame-first);
 }
-function pose(){
+function pose(subject=state,clock=elapsed,damage=faults){
+  const state=subject,elapsed=clock,faults=damage;
   const phase=state.phase%1;
   const legTuck=rescue.enabled?rescue.legTuck():state.air;
   parts.forEach((part,index)=>{
@@ -332,6 +337,12 @@ function instruments(){
 initInterface();
 rescue.init();
 function frame(now){
+  if(dispatchDesk?.active){
+    dispatchDesk.frame(now);last=now;requestAnimationFrame(frame);return;
+  }
+  if(expoDesk?.active){
+    expoDesk.frame(now);last=now;requestAnimationFrame(frame);return;
+  }
   const planning=tour.active||(!rescue.enabled&&ui("drawer").open&&!ui("world").hidden&&!piloting);
   const dt=planning?0:clamp((now-last)/1000,0,.2);last=now;
   if(!state.paused&&dt>0){

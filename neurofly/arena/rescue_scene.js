@@ -1,11 +1,11 @@
 // All geometry is local to the rescue course. The playable mesh samples the
 // same height function and obstacle list as the flight integrator.
-function createRescueScene(course){
+function createRescueScene(course,world=scene){
   const {halfX,halfY,start,target,ground,obstacles,water}=course;
   const group=new T.Group();
   group.name="Rescue valley";
   group.position.x=course.originX;
-  scene.add(group);
+  world.add(group);
   const tau=2*Math.PI;
   let seed=52137;
   // Keep scenery independent of the city, navigation and fault RNGs.
@@ -445,9 +445,8 @@ function createRescueScene(course){
   locator.position.set(target.x,target.y,ground(target.x,target.y)+12);
   group.add(locator);
   const lightControl=ui("light"),weatherControl=ui("weather");
-  return {group,update(timeSeconds){
+  return {group,update(timeSeconds,wet=weatherControl.value==="Rain",evening=lightControl.selectedIndex>=2){
     const pulse=.5+.5*Math.sin(timeSeconds*3.6);
-    const wet=weatherControl.value==="Rain",evening=lightControl.selectedIndex>=2;
     terrainSurface.roughness=wet?.59:1;
     terrainSurface.color.setScalar(wet?.78:1);
     steel.roughness=wet?.23:.47;

@@ -69,20 +69,85 @@ function createStreetLife() {
 
   const lacquer = mat(0xffffff, {metalness:.37, roughness:.27});
   const fabric = mat(0xffffff, {roughness:.87});
-  const cars = batch("Enamel bodies", shell([
-    [-2.31,.77,.42,.87,.72], [-2.19,.93,.33,1.02,.89], [-1.65,.99,.30,1.05,.93],
-    [.95,.99,.30,1,.92], [2.05,.96,.33,.92,.88], [2.30,.78,.40,.79,.73]
-  ]), lacquer, 72);
+  // At the highest visibility setting there are at most four roads, two
+  // directions and nine moving cars per lane, plus the parked fleet.
+  const parking = scene.userData.parking || [];
+  const capacity = 72 + parking.length;
+  const axleOffset = 1.48, tireRadius = .405, archRadius = .456;
+  const body = [[-2.31,.77,.42,.87,.72],[-2.19,.93,.33,1.02,.89]];
+  for(const axle of [-axleOffset,axleOffset]){
+    // Cut a wheel opening into the loft itself. The inset chassis closes
+    // the back of the wheel well without covering either sidewall.
+    body.push([axle-archRadius-.012,.98,.30,1,.93]);
+    for(let step=0;step<=14;step++){
+      const angle=Math.PI*(1-step/14);
+      const bottom=tireRadius+archRadius*Math.sin(angle);
+      body.push([axle+archRadius*Math.cos(angle),.99,bottom,1,.93]);
+    }
+    body.push([axle+archRadius+.012,.98,.30,1,.93]);
+  }
+  body.push([2.05,.96,.33,.93,.88],[2.30,.78,.40,.79,.73]);
+  const cars = batch("Enamel bodies", shell(body), lacquer, capacity);
   const cabins = batch("Tinted glass", shell([
     [-1.84,.83,.92,1.05,.81], [-1.04,.90,.96,1.57,.71], [-.68,.90,.96,1.64,.70],
     [.40,.90,.93,1.61,.69], [1.24,.84,.91,.99,.81]
-  ]), mat(0xffffff, {metalness:.43, roughness:.15}), 72);
-  const wheel = new T.CylinderGeometry(1, 1, 1, 16).rotateX(Math.PI / 2);
-  const wheels = batch("Tires and rims", wheel, mat(0xffffff, {roughness:.48}), 576);
-  const trimParts = batch("Body trim", new T.BoxGeometry(), lacquer, 1536);
+  ]), mat(0xffffff, {metalness:.43, roughness:.15}), capacity);
+
+  // Revolve the tread profile about the transverse Y axle. Build the rim,
+  // spokes and hub into the same indexed mesh so they always roll together.
+  function wheelGeometry(detail){
+    const vertices=[],normals=[],colors=[],triangles=[];
+    function add(part,hex){
+      const base=vertices.length/3;
+      vertices.push(...part.attributes.position.array);
+      normals.push(...part.attributes.normal.array);
+      tint.setHex(hex);
+      for(let i=0;i<part.attributes.position.count;i++)colors.push(tint.r,tint.g,tint.b);
+      for(const index of part.index.array)triangles.push(base+index);
+    }
+    function turn(points,color){
+      add(new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),detail?36:20),color);
+    }
+    const tread=detail?[
+      [.405,-.058],[.394,-.055],[.394,-.041],[.405,-.038],
+      [.405,.038],[.394,.041],[.394,.055],[.405,.058]
+    ]:[];
+    turn([[0,-.119],[.379,-.119],[tireRadius,-.095],...tread,
+      [tireRadius,.095],[.398,.118],[.375,.135],[.326,.143],[.246,.136]],0x151a20);
+    turn([[.256,.133],[.256,.145],[.225,.145],[.218,.126]],0xcad1d2);
+    turn([[.222,.126],[0,.126]],0x202835);
+    for(let i=0;i<5;i++){
+      const face=new T.BoxGeometry(.046,.014,.2).translate(0,.14,.135);
+      add(face.rotateY(tau*i/5),0xe0e4e3);
+    }
+    turn([[.078,.126],[.078,.15],[.06,.155],[0,.155]],0xa6b3bd);
+    if(detail){
+      turn([[.042,.155],[0,.157]],0x222932);
+      // A single valve gives the viewer a non-repeating rotation reference.
+      add(new T.BoxGeometry(.023,.012,.041).translate(.095,.146,.207),0x14191d);
+    }
+    const geo=new T.BufferGeometry();
+    for(const [name,array] of [["position",vertices],["normal",normals],["color",colors]])
+      geo.setAttribute(name,new T.Float32BufferAttribute(array,3));
+    geo.setIndex(triangles);
+    return geo;
+  }
+  const rubber=mat(0xffffff,{vertexColors:true,roughness:.58,metalness:.15});
+  const wheels=batch("Road wheels",wheelGeometry(true),rubber,capacity*4);
+  const farWheels=batch("Distant road wheels",wheelGeometry(false),rubber,capacity*4);
+  const lip=new T.Shape();
+  lip.moveTo(-.493,-.093);
+  lip.absarc(0,0,.493,Math.PI,0,true);
+  lip.lineTo(.493,-.093);lip.lineTo(.437,-.093);
+  lip.absarc(0,0,.437,0,Math.PI,false);
+  lip.lineTo(-.437,-.093);lip.closePath();
+  const molding=new T.ExtrudeGeometry(lip,{depth:.18,curveSegments:9,bevelEnabled:false})
+    .translate(0,0,-.09).rotateX(Math.PI/2);
+  const arches=batch("Wheel arches",molding,mat(0xffffff,{roughness:.59}),capacity*4);
+  const trimParts = batch("Body trim", new T.BoxGeometry(), lacquer, capacity*22);
   const lamps = batch("Running lights", new T.BoxGeometry(), new T.MeshBasicMaterial({
     toneMapped:false
-  }), 360, false);
+  }), capacity*4, false);
   const rounded = new T.SphereGeometry(1, 9, 7);
   const clothing = batch("Pedestrians", rounded, fabric, 2048);
   const insects = batch("Pollinators", new T.IcosahedronGeometry(1, 1), fabric, 100, false);
@@ -103,41 +168,54 @@ function createStreetLife() {
   contactMap.needsUpdate = true;
   const shadows = batch("Contact shadows", new T.PlaneGeometry(), new T.MeshBasicMaterial({
     map:contactMap, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-1
-  }), 160, false);
+  }), capacity*5+100, false);
 
   const carColors = [0x214158, 0xe4b14b, 0x8a2730, 0xcacbc0, 0x2c5552, 0x98a8bc, 0x563c48];
-  function car(x, y, direction, index, distance, detail) {
+  let dispatchVehicle;
+  function car(x, y, direction, index, distance, detail, ambulance=false, time=0, parked=false) {
     const yaw = direction > 0 ? 0 : Math.PI;
-    const color = carColors[index % carColors.length];
-    const tall = index % 3 === 0;
-    const height = tall ? 1.13 : 1;
+    const color = ambulance ? 0xffffff : carColors[index % carColors.length];
+    const height = parked ? 1.34 : index % 3 === 0 ? 1.13 : 1;
     place(shadows, 0xffffff, x, y, .009, 6.4, 3.1, 1);
     place(cars, color, x, y, 0, 1, 1, 1, yaw);
-    place(cabins, 0x263e4e, x, y, .94 * (1 - height), tall ? 1.07 : 1, 1, height, yaw);
-    place(trimParts, color, x - direction * .26, y, .95 + .67 * height, 1.44, 1.29, .065);
+    place(trimParts, 0x151a21, x, y, .57, 3.98, 1.48, .54);
+    if(ambulance){
+      dispatchVehicle??=createDispatchVan(actors);
+      dispatchVehicle(x,y,direction,time);
+    }else{
+      place(cabins, 0x263e4e, x, y, .94 * (1 - height), height>1 ? 1.07 : 1, 1, height, yaw);
+      place(trimParts, color, x - direction * .26, y, .95 + .67 * height, 1.44, 1.29, .065);
+    }
     for (const side of [-1, 1]) {
-      place(lamps, 0xfff0bd, x + direction * 2.204, y + side * .63, .746, .18, .33, .11, -side * direction * .22);
-      place(lamps, 0xf6372e, x - direction * 2.256, y + side * .64, .790, .16, .32, .145);
+      if(!ambulance){
+        place(lamps, parked?0xb6c3c9:0xfff0bd, x + direction * 2.204, y + side * .63, .746, .18, .33, .11, -side * direction * .22);
+        place(lamps, parked?0x962632:0xf6372e, x - direction * 2.246, y + side * .64, .790, .16, .32, .145);
+      }
       if (detail) {
-        place(trimParts, 0x15202a, x - direction * .25, y + side * .806, 1.27, .115, .108, .61 * height, 0, 0, side * .30);
-        place(trimParts, color, x + direction * .78, y + side, 1.091, .25, .23, .14);
-        place(trimParts, 0x242930, x, y + side * .978, .39, 2.41, .065, .11);
+        if(!ambulance){
+          place(trimParts, 0x15202a, x - direction * .25, y + side * .806, .94+.33*height, .115, .108, .61 * height, 0, 0, side * .30/height);
+          place(trimParts, color, x + direction * .78, y + side*.98, 1.091, .25, .23, .14);
+          for(const panel of [-.74,.19])
+            place(trimParts,0xbbc3ca,x+direction*panel,y+side*.967,.787,.215,.048,.038);
+          place(trimParts,0x29313c,x-direction*.25,y+side*.964,.61,.018,.05,.57);
+        }
+        place(trimParts, 0x242930, x, y + side * .978, .355, 1.98, .065, .092);
       }
       for (const axle of [-1, 1]) {
-        const hub = x + axle * 1.48;
-        place(wheels, 0x131820, hub, y + side * .902, .405, .405, .255, .405);
-        place(wheels, 0x8d9da5, hub, y + side * 1.031, .405, .26, .016, .26);
-        if (detail) {
-          for (let spoke = 0; spoke < 3; spoke++) {
-            place(trimParts, 0x29333e, hub, y + side * 1.043, .405, .41, .014, .059,
-                  0, (distance / .405) + spoke * Math.PI / 3);
-          }
-        }
+        const hub = x + axle * axleOffset, track=y+side*.913;
+        // World-space rolling axis is +Y in either lane. Flip the outward
+        // face first, then use signed travel, including through city wraps.
+        place(detail?wheels:farWheels,0xffffff,hub,track,tireRadius,1,1,1,
+              0,distance/tireRadius,side<0?Math.PI:0);
+        place(arches,ambulance?0xffffff:0x292f35,hub,y+side*.922,tireRadius,1,1,1);
+        place(shadows,0xffffff,hub,track,.011,.94,.58,1);
       }
     }
     if (detail) {
       place(trimParts, 0x1a2227, x + direction * 2.30, y, .59, .035, 1.03, .22);
       place(trimParts, 0xebdbb1, x - direction * 2.31, y, .61, .037, .45, .155);
+      for(const z of [.54,.625])
+        place(trimParts,0x72818a,x+direction*2.321,y,z,.012,.96,.018);
     }
   }
 
@@ -201,7 +279,8 @@ function createStreetLife() {
     return bounds;
   }
 
-  function update(time, flyState) {
+  function update(time, flyState, ambulanceIndex=-1) {
+    if(dispatchVehicle)dispatchVehicle.group.visible=false;
     for (const mesh of batches) mesh.count = 0;
     const {x, y} = flyState;
     vehicleBounds(time);
@@ -211,7 +290,12 @@ function createStreetLife() {
       const distance = Math.hypot(cx - x, cy - y);
       if (distance >= range) continue;
       const {side, index, speed} = fleet[i];
-      car(cx, cy, -side, index, -side * time * speed, distance < 35);
+      car(cx, cy, -side, index, -side * time * speed, distance < 35,i===ambulanceIndex,time);
+    }
+    for(let i=0;i<parking.length;i++){
+      const [cx,cy]=parking[i];
+      const distance=Math.hypot(cx-x,cy-y);
+      if(distance<range)car(cx,cy,i%2?1:-1,i,0,distance<35,false,0,true);
     }
     for (let road = -3; road <= 3; road++) {
       const center = road * 84;
@@ -229,8 +313,8 @@ function createStreetLife() {
         }
       }
     }
-    // The insects circle fixed points in the environment, independent of the camera.
-    for (let i = -9; i <= 9; i++) {
+    // Keep decorative insects out of the relay's close-ups of the tracked fly.
+    for (let i = -9; ambulanceIndex < 0 && i <= 9; i++) {
       const px = i * 10 + 2.6 * Math.sin(time * 1.2 + i);
       const py = 9 * Math.cos(i * 8) + 1.7 * Math.sin(time * 1.7 + i);
       if (Math.hypot(px - x, py - y) > 35) continue;

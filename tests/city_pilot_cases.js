@@ -25,6 +25,66 @@ THREE.TextureLoader=class {load(){return new THREE.Texture()}};
 
 /*ARENA_APPLICATION*/
 
+// Inspect the real instanced meshes. A wheel turned onto the vertical axis
+// can look correct from above but leave a visible gap below the car.
+{
+  const fleet=scene.getObjectByName("Street life");
+  const body=fleet.getObjectByName("Enamel bodies");
+  const batches=["Road wheels","Distant road wheels"].map(name=>fleet.getObjectByName(name));
+  const at=(mesh,i)=>{const m=new THREE.Matrix4();mesh.getMatrixAt(i,m);return m.elements};
+  function capture(time){
+    streetLife.update(time,{x:0,y:0});
+    const tires=[];
+    for(const mesh of batches){
+      const vertices=mesh.geometry.attributes.position;
+      for(let i=0;i<mesh.count;i++){
+        const m=at(mesh,i);
+        let bottom=Infinity;
+        for(let k=0;k<vertices.count;k++){
+          bottom=Math.min(bottom,m[14]+m[2]*vertices.getX(k)+m[6]*vertices.getY(k)+m[10]*vertices.getZ(k));
+        }
+        assert.ok(bottom>=-1e-6&&bottom<.0051,"tread must contact the street at each LOD");
+        assert.ok(Math.abs(m[5])>.999,"wheel axle must run across the car");
+        tires.push(m);
+      }
+    }
+    assert.equal(tires.length,4*body.count);
+    assert.equal(fleet.getObjectByName("Wheel arches").count,tires.length);
+    for(const mesh of fleet.children.filter(o=>o.isInstancedMesh))
+      assert.ok(mesh.count<=mesh.instanceMatrix.count,"capacity exceeded for "+mesh.name);
+    return tires;
+  }
+  for(const quality of ["low","balanced","high"]){
+    streetLife.setQuality(quality);
+    const first=capture(0),later=capture(.021);
+    assert.deepEqual(later,capture(.021),"paused wheel positions changed");
+    const directions=new Set();
+    for(const m of first){
+      const next=later.find(p=>Math.abs(m[13]-p[13])<1e-5&&Math.abs(m[12]-p[12])<.25);
+      if(!next)continue; // A vehicle may leave the draw radius.
+      const travel=next[12]-m[12];
+      directions.add(Math.sign(travel));
+      const spin=Math.atan2(-next[2],next[0]);
+      assert.ok(Math.abs(spin*next[14]-travel)<.00004,"incorrect rolling direction or radius");
+    }
+    assert.deepEqual(directions,new Set([-1,0,1]),"both lanes and parked cars should be visible");
+    assert.deepEqual(capture(0),first,"reset must restore the wheel pose");
+  }
+  streetLife.setQuality("balanced");
+  const unit=streetLife.vehicleBounds(0).findIndex(o=>o[0]===-51&&o[1]===-6.9);
+  assert.ok(unit>=0);
+  const [x,y]=streetLife.vehicleBounds(1)[unit];
+  streetLife.update(1,{x,y},unit);
+  const van=fleet.getObjectByName("Rescue 07");
+  assert.ok(van.visible&&van.position.x===x&&van.position.y===y);
+  assert.equal(fleet.getObjectByName("Tinted glass").count,body.count-1);
+  streetLife.update(1,{x:x+200,y},unit);
+  assert.ok(!van.visible,"out-of-range van remained on the street without its wheels");
+  streetLife.update(1,{x,y});
+  assert.equal(fleet.getObjectByName("Tinted glass").count,body.count);
+  assert.ok(!van.visible);
+}
+
 function clickPoint(x,y,mode){
   const bounds=ui("atlas").getBoundingClientRect();
   ui("atlas").onclick({
@@ -275,6 +335,13 @@ for(const type of ["courtyard","bridge"]){
   assert.ok(cityClearance(x,gate,under.ceiling+.2).wall);
 }
 const arcade=landmarks.find(l=>l.type==="arcade");
+for(const y of new Set(streetLife.vehicleBounds(0).map(o=>o[1]))){
+  if(y>0)continue;
+  for(let dx=-40;dx<=40;dx++)for(const edge of [-1.1,0,1.1]){
+    const s=cityClearance(arcade.x+dx,y+edge,0);
+    assert.ok(!s.water&&!s.wall&&s.floor===0,"river traffic lane is obstructed");
+  }
+}
 assert.ok(cityClearance(arcade.x,arcade.y,4).wall);
 for(let i=0;i<6;i++){
   const x=arcade.x+(i-2.5)*11.6;

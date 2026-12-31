@@ -1,4 +1,16 @@
 const iconPaths = {
+  radio:"M14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M7.5 7.5a6.36 6.36 0 0 0 0 9m9-9a6.36 6.36 0 0 1 0 9M4.6 4.6a10.5 10.5 0 0 0 0 14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8",
+  kit:"M4 7h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V9q0-2 2-2zm4 0V5q0-2 2-2h4q2 0 2 2v2m-4 4v6m-3-3h6",
+  split:"M4 4h16q1 0 1 1v12q0 1-1 1H4q-1 0-1-1V5q0-1 1-1zm8 0v14M8 21h8",
+  compass:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M17 7l-3 7-7 3 3-7z",
+  chart:"M3 3v18h18M7 16v-4m5 4V5m5 11V8",
+  sliders:"M3 6h4m4 0h10M3 12h11m4 0h3M3 18h4m4 0h10M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0m7 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0m-7 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  present:"M3 4h18v13H3zM12 17v4m-4 0h8M10 7.5v6l5-3z",
+  check:"M4 12l5 5L20 6",
+  gauge:"M3 18a10 10 0 1 1 18 0H3M12 14l5-5M5 11h1m6-6v1m6 5h1",
+  breeze:"M3 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h10a3 3 0 1 1-3 3",
+  height:"M3 20h18M12 16V3m-5 5 5-5 5 5",
+  timer:"M21 13a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 1h4m-2 8v4l3 2",
   buildings:"M2 21h20M4 21V7l6-3v17m0-11 5-2V3h4v18M7 9v1m0 3v1m6-1v1m3-3h2m-2 5h2",
   camera:"M8 5l2-2h4l2 2h4a2 2 0 0 1 2 2v12H2V7a2 2 0 0 1 2-2z M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
   sun:"M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5M18.5 18.5L20 20M4 20l1.5-1.5M18.5 5.5L20 4",
@@ -71,6 +83,7 @@ function initInterface(){
   }
   ui("photo").onclick=saveImage;
   addEventListener("keydown",e=>{
+    if(expoDesk?.active||dispatchDesk?.active)return;
     if(drawer.open||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target.matches("select,input"))return;
     switch(e.key.toLowerCase()){
       case "h":document.body.classList.toggle("clean");break;

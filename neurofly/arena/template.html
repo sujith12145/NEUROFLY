@@ -7,7 +7,10 @@
 <style>/*STYLES*/
 /*RESCUESTYLES*/
 /*GPS_CSS*/
-/*SUPPLY_CSS*/</style>
+/*SUPPLY_CSS*/
+/*EXPO_CSS*/
+/*DISPATCH_CSS*/
+/*WORKSPACE_CSS*/</style>
 </head>
 <body>
 <main id="viewport" aria-label="Interactive 3D city"></main>
@@ -19,12 +22,14 @@
     </svg>NEUROFLY
   </span>
   <nav aria-label="Workspaces">
-    <a id="cityLink" href="#city" aria-current="page">City<span class="wide"> arena</span></a>
-    <a id="rescueLink" href="#rescue">Rescue</a>
-    <a href="http://127.0.0.1:8765/navigation">Navigation</a>
-    <a href="RESEARCH_URL">Research</a>
+    <a id="cityLink" href="#city" aria-current="page" data-icon="buildings">City<span class="wide"> arena</span></a>
+    <a id="dispatchLink" href="#dispatch" data-icon="radio">Dispatch</a>
+    <a id="rescueLink" href="#rescue" data-icon="kit">Rescue</a>
+    <a id="expoLink" href="#expo" data-icon="split">Expo</a>
+    <!--LAB_LINKS-->
   </nav>
   <div class="headerTools">
+    <button class="icon" id="drPresenter" aria-label="Presentation mode" title="Presentation mode (H)" aria-pressed="false" data-icon="present"></button>
     <button class="icon" data-open="help" aria-label="Controls and shortcuts" title="Controls and shortcuts" data-icon="help"></button>
     <button class="icon" id="full" aria-label="Full screen" title="Full screen" data-icon="expand"></button>
   </div>
@@ -110,6 +115,8 @@
 <button id="roadblock" class="cityOnly" hidden>Add obstacle ahead</button>
 <div id="notice" role="status"></div>
 <div id="status" role="alert"></div>
+/*DISPATCH_HTML*/
+/*EXPO_HTML*/
 <dialog id="drawer" aria-labelledby="drawerTitle">
   <div class="drawerTop"><h2 id="drawerTitle"></h2><button class="icon" id="close" data-icon="close" aria-label="Close"></button></div>
   /*GPS_PANEL*/
@@ -273,7 +280,8 @@
   </section>
 </dialog>
 <script>/*THREE*/</script><script>const ASSETS=/*ASSETS*/;</script>
-<script>/*UI*/</script><script>/*SCENE*/</script><script>/*LIFE*/</script>
+<script>/*UI*/</script><script>/*SCENE*/</script><script>/*DISPATCH_VAN*/
+/*LIFE*/</script>
 <script>/*BRAIN*/
 /*PATH*/
 /*TRAFFIC*/
@@ -294,4 +302,12 @@
 /*AIRCRAFT*/
 /*MISSION*/</script>
 <script>/*CONTROL*/</script>
+<script>/*EXPO_ENGINE*/
+/*EXPO_GRAPH*/
+/*EXPO_REPORT*/
+/*EXPO_VIEW*/
+/*EXPO*/</script>
+<script>/*DISPATCH_RUN*/
+/*DISPATCH_REVIEW*/
+/*DISPATCH*/</script>
 </body></html>

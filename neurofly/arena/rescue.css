@@ -3,34 +3,45 @@ nav a[aria-current]:after{content:"";height:2px;background:var(--aqua);width:100
 body:not(.rescue) .rescueOnly,.rescue .cityOnly,.rescue #modes,.rescue #guide,.rescue #pad,
 .rescue #compare,.rescue #log,.rescue #height,.rescue label[for=height],
 .rescue .pace :is(input,output,label){display:none}
-.rescue .map{width:195px;height:128px;border-radius:16px;padding:4px}
+.rescue .map{width:206px;height:135px;border-radius:16px;padding:4px}
 .rescue .map canvas{border-radius:12px}
 .rescue .map span{right:9px;top:9px}
 #routeMap{width:100%;border-radius:12px}
 #outpostImage{width:100%;border-radius:10px}
 #viewPhoto{margin-top:12px;width:100%;padding:7px;color:var(--aqua);font-size:13px}
-.legend{display:flex;justify-content:space-between;margin:9px 0;font-size:12px;color:#d9a880}
+.legend{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;margin:9px 0;font-size:12px;color:#d9a880}
 .legend span:first-child{color:#ffb76d}
 .legend span:nth-child(2){color:var(--aqua)}
-#mission{position:fixed;top:calc(var(--top) + 108px);left:var(--gutter);width:255px;
-  padding:16px 17px;border:1px solid var(--stroke);border-radius:16px;
-  background:linear-gradient(145deg,#07171ef2,#0e2227d4);box-shadow:0 8px 30px #07141833;
-  backdrop-filter:blur(16px);font-variant-numeric:tabular-nums}
+#mission{position:fixed;top:calc(var(--top) + 111px);left:var(--gutter);width:clamp(250px,20.5vw,304px);
+  padding:15px 16px;border:1px solid var(--stroke);border-radius:16px;
+  background:var(--glass);box-shadow:0 8px 30px #05132138;
+  backdrop-filter:blur(14px);font-variant-numeric:tabular-nums;scrollbar-color:#44677a transparent}
 .missionTag,.neural,.power{display:flex;align-items:center;gap:8px;font-size:12px;color:#cddddd}
-.missionTag{font-size:10px;font-weight:700;letter-spacing:.16em;color:#ffc98b;margin-bottom:9px}
+.missionTag{font-size:10px;font-weight:700;letter-spacing:.09em;color:#ffcb8a;margin-bottom:9px;white-space:nowrap}
 .missionTag span{height:8px;width:8px;transform:rotate(45deg);border:1.5px solid currentColor}
-#mission strong{font-size:19px;font-weight:600;letter-spacing:-.035em}
-#brief{font-size:13px;color:#c2d2d8;margin-top:4px;min-height:36px}
+#mission strong{font-size:19px;font-weight:650;letter-spacing:-.025em}
+#brief{font-size:13px;color:#c2d4de;margin-top:4px;min-height:36px}
 .power{margin:13px 0 9px;color:var(--aqua)}
 .power i{display:block;flex:1;border-radius:5px;overflow:hidden;background:#ffffff24;height:5px}
-#chargeBar{background:currentColor;display:block;height:100%;width:100%}
+#chargeBar{background:currentColor;display:block;height:100%;width:100%;transition:width .16s linear}
 .neural svg{color:var(--aqua);width:17px}
 #rescueGuide{position:fixed;bottom:12px;width:100%;font-size:12px;text-align:center;text-shadow:0 1px 3px #001}
 #launch{flex:1;height:46px;white-space:nowrap}
-#report{height:46px}
-#missionPhase{flex:1;color:var(--aqua);font-size:13px}
+#report{height:46px;background:var(--field)}
+#report:enabled:hover{background:var(--hover)}
+#missionPhase{flex:1;color:var(--aqua);font-weight:600;font-size:13px}
+#missionPhase:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;background:currentColor}
+.paused #missionPhase{color:#ffd198}
 .rescue .playback button{width:42px;height:46px}
 .rescue .location{filter:drop-shadow(0 2px 4px #00192266)}
+@media(min-width:761px) and (max-width:1000px){
+ #mission{width:215px;padding:12px}
+ #mission strong{font-size:17px}
+ .missionTag{letter-spacing:0;font-size:9px;gap:4px}
+ .neural,#brief{font-size:12px}
+ .rescue .map{width:165px;height:108px}
+ .rescue .rail{top:calc(var(--top) + 145px)}
+}
 @media(max-width:760px){
  nav{gap:clamp(10px,3vw,20px)}
  .rescue .map{width:137px;height:90px}
@@ -46,6 +57,7 @@ body:not(.rescue) .rescueOnly,.rescue .cityOnly,.rescue #modes,.rescue #guide,.r
  #mission{width:186px;padding:10px 12px}
  .rescue .map{width:111px;height:74px}
  .rescue .rail{top:calc(var(--top) + 105px)}
+ .rescue .location{max-width:calc(100% - 2 * var(--gutter) - 120px)}
  #mission strong{font-size:15px}
  #brief{min-height:auto}
  .neural{gap:4px;font-size:10.5px}.neural svg{width:14px}
@@ -61,6 +73,8 @@ body:not(.rescue) .rescueOnly,.rescue .cityOnly,.rescue #modes,.rescue #guide,.r
  .rescue .locationName{font-size:17px}
 }
 @media(max-height:590px){
+ .rescue .rail{top:calc(var(--top) + 8px)}
+ .rescue .location{max-width:calc(100% - 2 * var(--gutter) - 55px)}
  #mission{top:110px;width:184px;padding:10px}
  #mission strong{font-size:14px}
  .missionTag,.neural,#rescueGuide{display:none}

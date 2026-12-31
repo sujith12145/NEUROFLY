@@ -13,6 +13,7 @@ function createArenaBrain(payload, disabled = null) {
     const state = new Float64Array(neurons), drive = new Float64Array(neurons);
     const incoming = new Float64Array(neurons), outputs = new Float64Array(motor.length);
     const model = {turn: 0, pace: 0, activity: 0, outputs};
+    model.snapshot = () => state.slice();
     model.reset = () => {
       state.fill(0);
       model.turn = model.pace = model.activity = 0;
@@ -49,6 +50,8 @@ function createArenaBrain(payload, disabled = null) {
     // Snapshot for preflight decoder calibration. The caller never owns
     // the network's mutable state arrays.
     motorSample(){return direct.outputs.slice()},
+    // Signed recurrent values in checkpoint order, copied for replay only.
+    snapshot(){return {direct:direct.snapshot(),mirror:mirror.snapshot()}},
     reset() {
       direct.reset();
       mirror.reset();

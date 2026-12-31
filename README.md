@@ -4,6 +4,10 @@
 
 NEUROFLY runs closed-loop experiments with a 138-neuron subgraph of the adult female fly brain and the 59-action Flybody walking environment in MuJoCo. The simulator records physical movement, controller states, injuries and attempted recovery. [Open the saved experiments](results/index.html) · [Research findings](RESEARCH.md) · [Official FlyGM inspection](FLYGM-AUDIT.md) · [Implementation roadmap and verification commands](ROADMAP.md)
 
+For **Night Relay**, run [Start-Dispatch.cmd](Start-Dispatch.cmd). Choose **Setup → Set up judge demo → Apply setup → Launch relay**. The fly loses 50% of its left-wing authority at 2.20 simulated seconds. It must track a moving medic car, transmit a distress location for three seconds and land at base. Press **H** for a simpler presentation view. After the attempt, choose **Review flight** to compare steering correction on and off, replay an event or download both runs. [Presentation guide](docs/EXPO.md#night-relay)
+
+For the **offline expo comparison**, run [Start-Expo.cmd](Start-Expo.cmd) and choose **Launch pair**. Two simulated hexacopters receive matching faults. Compare fixed and adaptive thrust, inspect the recorded graph states and stereo depth, then download a printable report or JSON. Use **Judge takeover** to let a visitor trigger the fault. [Demo guide and limitations](docs/EXPO.md)
+
 For live autonomous visual navigation, launch **Start-Navigation.cmd**. Select a map destination and press **Go** to run the physical Flybody walker. [Navigation demo and experimental protocol](NAVIGATION.md)
 
 For the **offline supply simulation**, double-click **Start-Rescue.cmd** or open [Rescue](http://127.0.0.1:8765/#rescue). Select **Launch delivery**. The default hexacopter faces a new rockfall and a 55% loss on motor 2 at six seconds. Open the motor readout to compare recovery off and on. **Fault test** compares five graph variants. **GPS** adds optional coordinate references. Use **Report** to save the flight locally. [Delivery tests and limits](docs/AID_DELIVERY.md) cover all four aircraft models. The simulator has no hardware output.

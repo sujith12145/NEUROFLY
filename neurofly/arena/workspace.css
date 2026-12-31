@@ -1,0 +1,47 @@
+/* Shared navigation stays usable with either four or six workspaces. */
+body>header{gap:clamp(20px,4vw,70px);background:#07141efb;border-color:#9ec7dd26;box-shadow:0 4px 28px #07141e17;z-index:3}
+body>header .brand{font-size:15px;letter-spacing:.14em;gap:10px}
+body>header .brand svg{width:32px;height:29px;color:#65ecd1}
+body>header nav{height:auto;gap:4px;justify-content:flex-start}
+body>header nav a{height:36px;padding:0 clamp(9px,1.2vw,20px);border:1px solid transparent;border-radius:9px;color:#b0c4cf;font-size:14px;font-weight:550;letter-spacing:-.01em}
+body>header nav a svg{width:17px;height:17px;margin-right:8px;opacity:.88}
+body>header nav a:hover,body>header .icon:hover{background:#9cdcff0f;color:#ecf8fc}
+body>header nav a[aria-current]{background:#54dbc21a;border-color:#68efd52e;color:#75f4db}
+body>header nav a[aria-current]:after{display:none}
+body>header .headerTools{gap:4px;margin-left:auto;color:#cadde7}
+body>header .headerTools .icon{height:36px;width:36px}
+body>header .headerTools svg{height:19px;width:19px}
+body:not(.showDispatch) #drPresenter{display:none}
+body>header #drPresenter[aria-pressed=true]{color:#75f4db;background:#54dbc21a}
+@media(max-width:1160px){
+ body>header{gap:14px}
+ body>header nav a{padding-inline:9px;font-size:13px}
+ body>header nav a svg{margin-right:6px;width:16px;height:16px}
+ body>header .brand{font-size:14px}
+}
+@media(max-width:980px){
+ body>header .brand{gap:0;font-size:0}
+ body>header nav a{padding-inline:8px}
+ body>header nav a .wide{display:none}
+ body>header .headerTools{gap:0}
+}
+@media(max-width:800px){
+ body>header nav a{padding-inline:6px}
+ body>header{gap:8px}
+ body>header .headerTools{display:none}
+ body>header nav{justify-content:space-between;flex:1}
+}
+@media(max-width:660px){
+ body>header{gap:10px;padding:0 8px}
+ body>header nav{gap:2px}
+ body>header nav a{flex:1;justify-content:center;flex-direction:column;height:46px;font-size:clamp(10px,2.75vw,12px);padding-inline:3px;line-height:1.18;gap:3px}
+ body>header nav a svg{margin-right:0}
+ body>header .brand svg{width:26px}
+}
+@media(max-width:444px){
+ body>header:has(nav>a:nth-child(5)) .brand{display:none}
+ body>header nav a{padding:0 1px;border-radius:7px}
+}
+@media(prefers-reduced-motion:reduce){
+ body>header *,#dispatch *,#expo *{animation:none!important;transition:none!important}
+}

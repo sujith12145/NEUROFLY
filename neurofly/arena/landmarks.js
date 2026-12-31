@@ -37,14 +37,24 @@ function buildLandmarks(){
   /*GARDENS*/
 
   function railArcade(x,y){
-    // The entire waterway is a single wet floor, also used in route planning.
-    floorBox(pond,x,y,60,240,.048,true);
+    // Keep the two road decks flush with their asphalt approaches (z=0).
+    // Both the route planner and the rendered river use these same openings.
+    for(const [lo,hi] of [[-120,-53],[-31,35],[49,115]]){
+      const mid=y+(lo+hi)/2;
+      floorBox(pond,x,mid,60,hi-lo,.048,true);
+      for(const s of [-1,1]){
+        floorBox(concrete,x+s*33,mid,6,hi-lo,.19);
+        floorBox(sandstone,x+s*30,mid,.5,hi-lo,.36);
+      }
+    }
+    for(const [row,half] of [[-42,11],[42,7]])for(const side of [-1,1]){
+      const edge=y+row+side*(half-.48);
+      floorBox(concrete,x,edge,66,.96,.21);
+      floorBox(sandstone,x,edge+side*.28,62,.4,.36);
+      box(paint,x,edge-side*.9,.011,64,.106,.012);
+    }
     const pier=mat(0xa0846e,{roughness:.91}),cap=mat(0xe3c297),train=mat(0xa5382a);
     const blue=mat(0x1c424d,{metalness:.32,roughness:.17});
-    for(const s of [-1,1]){
-      floorBox(concrete,x+s*33,y,6,240,.19);
-      for(let i=-19;i<=19;i++)box(sandstone,x+s*30,y+i*6,.18,.5,5.92,.36);
-    }
     const span=11.6,r=4.9,deck=11.65,spring=5.15;
     const shape=new T.Shape();
     shape.moveTo(-r,deck);shape.lineTo(r,deck);shape.lineTo(r,spring);
@@ -155,7 +165,7 @@ function buildLandmarks(){
     if(type==='arcade'){
       railArcade(x,y);
       for(const side of [-1,1])for(let i=-9;i<=9;i++)
-        if(i)grove(x+side*37,y+12*i,i);
+        if(i&&Math.abs(i)!==3&&Math.abs(i)!==4)grove(x+side*37,y+12*i,i);
       continue;
     }
     // Separate forecourts from the roadway. Keep the approaches walkable.

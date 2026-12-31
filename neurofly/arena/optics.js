@@ -142,13 +142,14 @@ ui('bloom').oninput=()=>{ui('bloomValue').value=ui('bloom').value+'%'};
 ui('rainVisual').oninput=()=>{ui('rainValue').value=ui('rainVisual').value+'%'};
 updateEffects();
 
-function renderFrame(){
+function renderFrame(subject=state,clock=elapsed,unit=-1){
+  const state=subject,elapsed=clock;
   skydome.position.copy(camera.position);
   fillLight.position.subVectors(camera.position,focus).setLength(2.9).add(focus);
   fillLight.position.z+=1.25;
   if(rescue.enabled)rescue.update();
-  else streetLife.update(elapsed,state);
-  const floor=surfaceAt(state.x,state.y,state.z);
+  else streetLife.update(elapsed,unit<0?state:focus,unit);
+  const floor=unit<0?surfaceAt(state.x,state.y,state.z):citySurfaceAt(state.x,state.y,state.z,clock);
   contact.position.set(state.x-.22*Math.cos(state.heading),state.y-.22*Math.sin(state.heading),floor+.009);
   contact.rotation.z=state.heading;
   contact.material.opacity=.8/(1+Math.max(0,state.z-floor)*1.8);

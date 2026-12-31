@@ -10,7 +10,7 @@
 #gpsPlan summary{color:var(--aqua);cursor:pointer}
 #gpsPlan #gpsSource{color:var(--aqua)}
 #gpsPlan #gpsMessage{color:#ffce8d}
-#gpsMetrics{display:grid;grid-template-columns:50px 1fr 1fr;column-gap:10px;align-items:center;margin:12px 0;padding:12px;border-radius:13px;background:#172e33;font-size:11px;color:var(--soft)}
+#gpsMetrics{display:grid;grid-template-columns:50px minmax(0,1fr) minmax(0,1fr);column-gap:10px;align-items:center;margin:12px 0;padding:12px;border-radius:13px;background:var(--field);font-size:11px;color:var(--soft);overflow-wrap:anywhere}
 #gpsMetrics strong{display:block;color:var(--aqua);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 #gpsMetrics div:last-child{grid-column:1/-1;border-top:1px solid var(--stroke);margin-top:9px;padding-top:9px}
 #gpsPlan .gpsBearing{position:relative;width:48px;height:48px;border-radius:50%;border:1px solid #80efd46b;background:#102327;text-align:center;line-height:11px;font-size:9px;color:white}

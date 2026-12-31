@@ -107,29 +107,6 @@ for(let i=0;i<14;i++)for(const side of [-1,1]){
   }
 }
 
-// Parked cars share the silhouettes and clearances of the existing bodies.
-// Flat instanced rim discs avoid adding another full set of tires.
-{
-  const rim=new T.CircleGeometry(1,16).rotateX(Math.PI/2);
-  const brake=mat(0x9a1222,{emissive:0xff162b,emissiveIntensity:1.8});
-  for(let i=0;i<14;i++){
-    const x=-84+i*13,y=i%2?10.8:-10.8,dir=i%2?1:-1;
-    const coat=carPaint[i%carPaint.length];
-    box(coat,x-.2,y,1.884,2.56,1.84,.086);
-    box(black,x+2.415*dir,y,.796,.06,1.03,.27);
-    for(const edge of [-1,1]){
-      box(metal,x+edge*2.42,y,.51,.06,1.88,.13);
-      box(coat,x-.2,y+edge*.924,1.55,.127,.074,.61);
-      box(metal,x-.2,y+edge*1.032,.697,3.96,.049,.066);
-      box(lampIce,x+dir*2.415,y+edge*.712,1.009,.067,.45,.134);
-      box(brake,x-dir*2.415,y+edge*.738,1.004,.067,.418,.18);
-      for(const dx of [-1.55,1.55]){
-        item(rim,metal,x+dx,y+edge*1.149,.48,.288,1,.288,edge===1?Math.PI:0);
-      }
-    }
-  }
-}
-
 // Thin wing membranes follow the span and cross-sections of the baked fly.
 const membrane=paintedTexture(1024,512,(ctx,w,h)=>{
   const sheen=ctx.createLinearGradient(0,0,w,h);

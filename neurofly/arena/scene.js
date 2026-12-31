@@ -60,11 +60,12 @@ for(const side of [-1,1]){
 }
 const carPaint=[mat(0x984738),mat(0x577385),mat(0x989e90),mat(0x485454)];
 /*MATERIALS*/
+// Street life renders the parked and moving fleet from the same wheel geometry.
+scene.userData.parking=[];
 for(let i=0;i<14;i++){
  const x=-84+i*13, y=i%2?10.8:-10.8;
- box(carPaint[i%4],x,y,.85,4.8,2.05,.83);box(glass,x-.2,y,1.51,2.5,1.8,.68);
- for(const dx of [-1.55,1.55])for(const dy of [-.99,.99])item(ball,black,x+dx,y+dy,.48,.49,.23,.49);
- obstacles.push([x,y,2.45,1.15,1.94]);
+ const parkingSpace=[x,y,2.45,1.15,1.94];
+ obstacles.push(parkingSpace);scene.userData.parking.push(parkingSpace);
 }
 for(let k=0;k<220;k++){const x=(rand()-.5)*185,y=(rand()-.5)*25;item(ball,concrete,x,y,.016,.05+rand()*.12,.04+rand()*.1,.025,rand()*4)}
 /*LANDMARKS*/

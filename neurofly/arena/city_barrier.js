@@ -116,5 +116,14 @@ function createCityBarrier(){
     ctx.beginPath();ctx.arc(x,y,Math.max(6/scale,Math.max(a,b)+.5),0,2*Math.PI);ctx.stroke();
     ctx.restore();
   }
-  return {toggle,clear,sync,draw};
+  // Other workspaces may borrow the streets while a city trip is paused.
+  // Put the exact same obstacle back before the pilot's next integration.
+  function suspend(){
+    if(!block)return ()=>{};
+    const index=obstacles.indexOf(block);
+    if(index<0)return ()=>{};
+    obstacles.splice(index,1);model.visible=false;
+    return ()=>{obstacles.splice(index,0,block);model.visible=true};
+  }
+  return {toggle,clear,sync,draw,suspend};
 }
